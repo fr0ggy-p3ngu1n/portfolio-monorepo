@@ -2,8 +2,7 @@ import { useState } from 'react';
 import type { TypingBest } from '@portfolio/shared';
 import { useTypingStats, topBest, topPercent } from '../../lib/typing';
 
-// Typing stats, live from Matthew's public Monkeytype profile through
-// /api/typing (cached an hour at the edge, so visitors never hit Monkeytype).
+// Typing stats, live from Matthew's public Monkeytype profile (lib/typing.ts).
 
 const LEVELS = ['bg-bd-primary/50', 'bg-pink-500/30', 'bg-pink-500/55', 'bg-pink-500/80', 'bg-pink-500'];
 
@@ -68,7 +67,7 @@ export default function TypingCard() {
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <div>
         <h3 className="text-lg font-semibold text-tx-primary">Typing speed</h3>
-        <p className="text-sm text-tx-secondary mt-1">Personal bests on Monkeytype, updated hourly</p>
+        <p className="text-sm text-tx-secondary mt-1">Personal bests, live from Monkeytype</p>
       </div>
       <a
         className="text-xs text-tx-secondary underline decoration-dotted underline-offset-2 hover:text-tx-accent"

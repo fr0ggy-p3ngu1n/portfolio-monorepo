@@ -1,5 +1,5 @@
-// GET /api/typing: Matthew's public Monkeytype profile, trimmed to what the
-// site shows (apps/api/src/routes/typing.ts).
+// Matthew's public Monkeytype profile, trimmed to what the site shows
+// (apps/web/src/lib/typing.ts).
 
 export type TypingBest = {
   wpm: number;
