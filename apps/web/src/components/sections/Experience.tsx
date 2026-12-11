@@ -119,9 +119,9 @@ function RoleBlock({ role, open, onToggle, delay }: { role: Role; open: boolean;
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={bodyId}
-        className="group w-full text-left flex flex-wrap items-baseline gap-x-3 gap-y-0.5 cursor-pointer"
+        className="group w-full text-left flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2.5 cursor-pointer"
       >
-        <h4 className="font-semibold text-tx-primary group-hover:text-tx-accent transition-colors">{role.title}</h4>
+        <h4 className="text-[15px] font-semibold text-tx-primary group-hover:text-tx-accent transition-colors">{role.title}</h4>
         {role.period && <span className="text-xs text-tx-muted">{role.period}</span>}
         <span className="ml-auto text-xs text-tx-muted group-hover:text-tx-accent transition-colors flex items-center gap-1">
           {open ? 'Hide' : `${role.bullets.length} highlights`}
@@ -134,7 +134,7 @@ function RoleBlock({ role, open, onToggle, delay }: { role: Role; open: boolean;
         aria-hidden={!open}
       >
         <div className="overflow-hidden">
-          <ul className="space-y-2.5 border-l border-bd-primary pl-4 mt-3">
+          <ul className="space-y-2 border-l border-bd-primary pl-4 mt-1 mb-3">
             {role.bullets.map((b, i) => (
               <li key={i} className="flex gap-2.5 text-sm text-tx-secondary leading-relaxed">
                 <span className="mt-[7px] shrink-0 w-1.5 h-1.5 rounded-full bg-pink-700" />
@@ -178,7 +178,7 @@ export default function Experience() {
           Work Experience
         </motion.h2>
         <motion.div
-          className="h-px w-12 bg-pink-500 mx-auto mb-16 rounded-full"
+          className="h-px w-12 bg-pink-500 mx-auto mb-10 rounded-full"
           initial={{ scaleX: 0 }}
           whileInView={{ scaleX: 1 }}
           viewport={{ once: true }}
@@ -195,11 +195,11 @@ export default function Experience() {
             style={{ scaleY }}
           />
 
-          <div className="space-y-14">
+          <div className="space-y-8">
             {JOBS.map((job, jobIndex) => (
               <motion.div
                 key={job.company + job.period}
-                className="md:pl-10 relative"
+                className="md:pl-8 relative"
                 initial={{ opacity: 0, x: -30 }}
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true, margin: '-80px' }}
@@ -209,10 +209,20 @@ export default function Experience() {
                   ease: [0.21, 0.47, 0.32, 0.98],
                 }}
               >
-                {/* Company header */}
-                <div className="mb-5">
-                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <h3 className="text-xl font-bold text-tx-primary">
+                {/* Dot on the timeline; the current job's glows */}
+                <span
+                  aria-hidden="true"
+                  className={`hidden md:block absolute -left-[5px] top-[9px] w-[11px] h-[11px] rounded-full border-2 ${
+                    jobIndex === 0
+                      ? 'bg-pink-500 border-pink-300 shadow-[0_0_12px_rgba(236,72,153,0.7)]'
+                      : 'bg-bg-base border-bd-primary'
+                  }`}
+                />
+
+                {/* Company header: name and place left, dates right */}
+                <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                    <h3 className="text-lg font-bold text-tx-primary">
                       {job.url ? (
                         <a
                           href={job.url}
@@ -228,11 +238,11 @@ export default function Experience() {
                     </h3>
                     <span className="text-tx-muted text-sm">{job.location}</span>
                   </div>
-                  <p className="text-sm text-tx-accent font-medium mt-0.5">{job.period}</p>
+                  <p className="text-sm text-tx-accent font-medium">{job.period}</p>
                 </div>
 
                 {/* Roles */}
-                <div className="space-y-5">
+                <div className="divide-y divide-bd-secondary border-y border-bd-secondary">
                   {job.roles.map((role, roleIndex) => (
                     <RoleBlock
                       key={role.title}
@@ -251,7 +261,7 @@ export default function Experience() {
         {/* Education, folded in from its own section */}
         <motion.div
           id="education"
-          className="mt-14 md:ml-10 glass rounded-xl p-5 flex flex-col sm:flex-row sm:items-center gap-4 scroll-mt-24"
+          className="mt-8 md:ml-8 glass rounded-xl p-5 flex flex-col sm:flex-row sm:items-center gap-4 scroll-mt-24"
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: '-60px' }}

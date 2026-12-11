@@ -26,6 +26,13 @@ const FALLBACK_NOW: NowData = { updatedAt: '2026-12-10T00:00:00.000Z', items: [
   { label: 'Polishing',     link: { href: 'https://clearpathext.com', text: 'ClearPath' }, after: ': an accessibility pass before it goes into the browser stores' },
 ] satisfies NowItem[] };
 
+// wAve, since I started on it (numbers match LinkedIn and the resume)
+const HERO_STATS = [
+  { value: '100%', label: 'test coverage' },
+  { value: '316ms', label: 'API time (was 18s)' },
+  { value: '500K+', label: 'records moved, no downtime' },
+];
+
 function NowCard() {
   const [now, setNow] = useState<NowData>(() => prerenderedNow() ?? FALLBACK_NOW);
 
@@ -119,10 +126,13 @@ const LINKS: CtaLink[] = [
 export default function Hero() {
   const sectionRef = useRef(null);
   const role = useTypewriter(ROLES);
-  const { scrollY } = useScroll();
+  // Progress through the hero itself (0 at the top, 1 once it has scrolled
+  // away), so the fade scales with the hero's height instead of a fixed 650px
+  // that faded text you were still reading.
+  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start start', 'end start'] });
 
-  const y       = useTransform(scrollY, [0, 600], [0, -140]);
-  const opacity = useTransform(scrollY, [0, 650], [1, 0]);
+  const y       = useTransform(scrollYProgress, [0, 1], [0, -120]);
+  const opacity = useTransform(scrollYProgress, [0, 0.45, 0.9], [1, 1, 0]);
 
   // On narrower screens the hero is taller than the fade distance, so the
   // parallax would fade the bio (and the Now card under it) while you read.
@@ -205,16 +215,16 @@ export default function Hero() {
           </motion.p>
 
           <motion.div
-            className="text-xl text-tx-secondary mb-10 leading-relaxed space-y-4"
+            className="mb-10 space-y-5"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.72 }}
           >
-            <p>
-              I started my career writing C for networking hardware at a startup. The hardware
-              doesn&apos;t forgive mistakes, and that&apos;s still how I think about software.
+            <p className="text-xl md:text-2xl text-tx-primary leading-snug font-medium">
+              I started out writing C for networking hardware, where mistakes don&apos;t get
+              forgiven. I still build software that way.
             </p>
-            <p>
+            <p className="text-lg text-tx-secondary leading-relaxed">
               Today I lead the Pro Applications team at{' '}
               <a
                 href="https://www.ehma.ai/"
@@ -224,16 +234,20 @@ export default function Hero() {
               >
                 EHMA.ai
               </a>
-              , which builds wAve, a solar sales platform that&apos;s moved tens of millions of
-              dollars, and EHMA Pro, our new B2B platform. When I started on wAve we replaced a
-              14-person outsourced team and took it from silent failures and zero tests to
-              something I&apos;m genuinely proud of: 100% test coverage, API response times down
-              from 18 seconds to 316ms, and a zero-downtime migration of over half a million
-              records. I still write a lot of the code, but most of my job now is deciding what we
-              build and making sure it&apos;s built well.
+              , building wAve, a solar sales platform that&apos;s moved tens of millions of
+              dollars, and EHMA Pro, our new B2B platform. I still write a lot of the code, but
+              mostly I decide what we build and make sure it&apos;s built well.
             </p>
-            <p>
-              Outside work, I&apos;m building{' '}
+            <ul className="grid grid-cols-3 gap-3 max-w-xl" aria-label="wAve, since I started">
+              {HERO_STATS.map((stat) => (
+                <li key={stat.label} className="glass rounded-xl px-3 py-3">
+                  <p className="font-mono text-lg md:text-xl font-bold text-tx-primary leading-tight">{stat.value}</p>
+                  <p className="text-xs text-tx-muted leading-snug mt-1">{stat.label}</p>
+                </li>
+              ))}
+            </ul>
+            <p className="text-lg text-tx-secondary leading-relaxed">
+              Outside work I&apos;m building{' '}
               <a
                 href="https://sproutaac.org"
                 target="_blank"
@@ -242,11 +256,10 @@ export default function Hero() {
               >
                 Sprout AAC
               </a>
-              , a free, open-source communication app for kids who communicate differently. The
-              commercial alternatives cost up to $250. I think that&apos;s wrong, so I&apos;m
-              building the free version.
+              , a free, open-source communication app for kids. The commercial ones cost up to
+              $250; I think that&apos;s wrong. I take on side projects too, so if you&apos;re
+              building something, reach out.
             </p>
-            <p>I take on side projects too. If you&apos;re building something, reach out.</p>
           </motion.div>
 
           <motion.div

@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import Header from '../components/layout/Header';
 import Footer from '../components/layout/Footer';
+import PageTransition from '../components/layout/PageTransition';
+import BackHome from '../components/layout/BackHome';
 import Playground from '../components/sections/Playground';
 import LiveStatus from '../components/sections/LiveStatus';
 
@@ -15,12 +17,18 @@ export default function PlaygroundPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
-      <main className="flex-1">
+      <PageTransition>
+        <div className="bg-bg-surface pt-8">
+          <BackHome />
+        </div>
         <Playground />
-        <div className="pt-4 bg-bg-base">
+        <div className="pt-20 bg-bg-base">
           <LiveStatus />
         </div>
-      </main>
+        <div className="bg-bg-base pb-16">
+          <BackHome />
+        </div>
+      </PageTransition>
       <Footer />
     </div>
   );

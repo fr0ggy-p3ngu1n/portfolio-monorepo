@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import Header from '../components/layout/Header';
 import Footer from '../components/layout/Footer';
+import PageTransition from '../components/layout/PageTransition';
 import Hero from '../components/sections/Hero';
 import AboutMe from '../components/sections/AboutMe';
 import Experience from '../components/sections/Experience';
@@ -21,7 +22,7 @@ export default function Home() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
-      <main className="flex-1">
+      <PageTransition>
         <Hero />
         <Experience />
         <Projects />
@@ -29,7 +30,7 @@ export default function Home() {
         <PlaygroundTeaser />
         <AboutMe />
         <Contact />
-      </main>
+      </PageTransition>
       <Footer />
     </div>
   );
