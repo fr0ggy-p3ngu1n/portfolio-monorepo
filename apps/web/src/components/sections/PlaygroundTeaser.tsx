@@ -5,6 +5,7 @@ const DEMOS = [
   { title: 'Card maker', text: 'Design a link-preview card, rendered live on Cloudflare Workers.' },
   { title: 'LED panel', text: 'C compiled to WebAssembly, driving a virtual LED matrix.' },
   { title: 'GitHub activity', text: 'Every commit across my public repos, refreshed every few minutes.' },
+  { title: 'Typing speed', text: 'My Monkeytype personal bests, pulled live through the API.' },
 ];
 
 // Homepage stand-in for the Playground, which now has its own page
@@ -34,7 +35,7 @@ export default function PlaygroundTeaser() {
               Open the Playground →
             </Link>
           </div>
-          <ul className="grid sm:grid-cols-3 gap-4">
+          <ul className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {DEMOS.map((d) => (
               <li key={d.title} className="rounded-xl border border-bd-primary p-4">
                 <p className="text-sm font-semibold text-tx-primary mb-1">{d.title}</p>

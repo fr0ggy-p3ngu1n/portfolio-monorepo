@@ -11,6 +11,7 @@ import analyticsRoutes   from './routes/analytics';
 import statusRoutes      from './routes/status';
 import activityRoutes    from './routes/activity';
 import nowRoutes         from './routes/now';
+import typingRoutes      from './routes/typing';
 
 export type Bindings = {
   DB: D1Database;
@@ -26,6 +27,7 @@ export type Bindings = {
   STATUS_LIMIT: RateLimit;
   OG_LIMIT: RateLimit;
   ACTIVITY_LIMIT: RateLimit;
+  TYPING_LIMIT: RateLimit;
   // Fine-grained GitHub token, public repositories read-only (routes/activity.ts)
   GITHUB_TOKEN?: string;
   // Set by the deploy workflow (wrangler deploy --var)
@@ -52,5 +54,6 @@ app.route('/api/analytics',   analyticsRoutes);
 app.route('/api/status',      statusRoutes);
 app.route('/api/activity',    activityRoutes);
 app.route('/api/now',         nowRoutes);
+app.route('/api/typing',      typingRoutes);
 
 export default app;

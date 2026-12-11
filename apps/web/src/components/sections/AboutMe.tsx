@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useEffect, lazy, Suspense } from 'react'
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTilt } from '../../hooks/useTilt';
 import Icon, { type IconName } from '../Icon';
+import { useTypingStats, topBest } from '../../lib/typing';
 // The game only loads when someone summons it; the hold starts the download early.
 const loadRingRunner = () => import('../RingRunner');
 const RingRunner = lazy(loadRingRunner);
@@ -193,6 +194,30 @@ function GooseCard({ interest }: { interest: Interest }) {
   );
 }
 
+// ─── Gamer card: live Monkeytype stat ─────────────────────────────────────────
+// Stops pointer events so tapping the link doesn't start the long-press
+function TypingStat() {
+  const stats = useTypingStats();
+  const top = stats ? topBest(stats) : null;
+  if (!stats || !top) return null;
+  return (
+    <p className="text-sm text-tx-secondary mt-2">
+      Fastest on{' '}
+      <a
+        href={stats.profileUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        onPointerDown={(e) => e.stopPropagation()}
+        className="text-tx-accent hover:underline"
+      >
+        Monkeytype
+      </a>
+      : <span className="font-mono text-tx-primary">{Math.round(top.wpm)} wpm</span> ({top.label},{' '}
+      {Math.round(top.acc)}% accuracy) over {stats.testsCompleted.toLocaleString('en-US')} tests
+    </p>
+  );
+}
+
 // ─── Gamer card — long-press to launch Ring Runner ────────────────────────────
 const HOLD_MS   = 1500;
 const RING_R    = 22;
@@ -269,6 +294,7 @@ function GamerCard({ onOpen }: { onOpen: () => void }) {
       <div>
         <h3 className="font-semibold text-tx-primary mb-1">{interest.title}</h3>
         <p className="text-sm text-tx-secondary leading-relaxed">{interest.description}</p>
+        <TypingStat />
         <p className="text-xs text-tx-muted mt-2 opacity-70">
           {progress > 0 ? '🧙 Summoning…' : 'Hold to summon the Ring Runner…'}
         </p>

@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import CardMaker from '../playground/CardMaker';
 import ActivityGrid from '../playground/ActivityGrid';
 import LedPanel from '../playground/LedPanel';
+import TypingCard from '../playground/TypingCard';
 
 // Small live demos running on the same stack as the rest of the site
 export default function Playground() {
@@ -30,6 +31,7 @@ export default function Playground() {
           <CardMaker />
           <LedPanel />
           <ActivityGrid />
+          <TypingCard />
         </div>
       </div>
     </section>
