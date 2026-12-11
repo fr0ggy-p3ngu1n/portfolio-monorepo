@@ -48,12 +48,6 @@ const GROUPS: Group[] = [
       { name: 'Flutter', note: 'One codebase for Sprout on iPad, iPhone, Android and macOS', href: 'https://flutter.dev' },
     ],
   },
-  {
-    title: 'Music',
-    items: [
-      { name: 'Recording setup', note: 'Fill in: interface, DAW, plugins', todo: true },
-    ],
-  },
 ];
 
 const showTodos = import.meta.env.DEV;
