@@ -56,8 +56,8 @@ const bandcampBg = (light: boolean) => (light ? '#ffffff' : '#333333');
 const bandcampUrl = (light: boolean) =>
   `https://bandcamp.com/EmbeddedPlayer/album=${ALBUM.bandcampId}/size=large/bgcol=${light ? 'ffffff' : '333333'}/linkcol=f97316/artwork=none/tracklist=true/autoplay=true/`;
 
-// Spotify's official iFrame API (script from open.spotify.com, allowed in the
-// CSP) is the only way to start its player from the page. Loaded once, on
+// Spotify's official iFrame API (loader on open.spotify.com, which pulls its
+// code from embed-cdn.spotifycdn.com; both allowed in the CSP) is the only way to start its player from the page. Loaded once, on
 // the first press of play.
 type SpotifyController = { play: () => void; destroy: () => void; addListener: (e: string, cb: () => void) => void };
 type SpotifyApi = { createController: (el: HTMLElement, opts: object, cb: (c: SpotifyController) => void) => void };
@@ -65,11 +65,23 @@ let spotifyApi: Promise<SpotifyApi> | null = null;
 
 function loadSpotifyApi(): Promise<SpotifyApi> {
   spotifyApi ??= new Promise((resolve, reject) => {
-    (window as unknown as { onSpotifyIframeApiReady: (api: SpotifyApi) => void }).onSpotifyIframeApiReady = resolve;
+    let settled = false;
+    (window as unknown as { onSpotifyIframeApiReady: (api: SpotifyApi) => void }).onSpotifyIframeApiReady = (api) => {
+      settled = true;
+      resolve(api);
+    };
     const script = document.createElement('script');
     script.src = 'https://open.spotify.com/embed/iframe-api/v1';
     script.async = true;
-    script.onerror = () => { spotifyApi = null; reject(new Error('Spotify player script failed')); };
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      spotifyApi = null;
+      reject(new Error('Spotify player script failed'));
+    };
+    script.onerror = fail;
+    // A blocked or stalled second script never calls back; don't wait forever
+    window.setTimeout(fail, 8000);
     document.head.appendChild(script);
   });
   return spotifyApi;
