@@ -65,6 +65,13 @@ app.get('/', async (c) => {
     return value;
   }
 
+  // A cached section's value if it's still fresh, without rebuilding it
+  async function peek<T>(name: string, ttlSeconds: number): Promise<T | null> {
+    const hit = await cache.match(new Request(`${origin}/api/gaming/_cache/${name}`, { method: 'GET' }));
+    const storedAt = Number(hit?.headers.get('x-stored-at'));
+    return hit && storedAt && Date.now() - storedAt < ttlSeconds * 1000 ? (hit.json() as Promise<T>) : null;
+  }
+
   const steam = async <T>(path: string, params: Record<string, string> = {}): Promise<T> => {
     const qs = new URLSearchParams({ key, ...params });
     const res = await fetch(`${STEAM}${path}?${qs}`, { headers: { 'User-Agent': 'matthewsullivan.dev' } });
@@ -137,14 +144,21 @@ app.get('/', async (c) => {
     ]);
 
     // Achievements in the recently played games: latest unlocks + progress
-    const achievements = await section('achievements-v2', 6 * 3600, async () => {
+    // If every game's request failed, cache that briefly (10 min) rather than
+    // caching an empty list for 6 h, and log why
+    const failures: string[] = [];
+    type Achievements = { latest: SteamAchievement[]; progress: SteamProgress[] };
+    const empty: Achievements = { latest: [], progress: [] };
+    const achievements = (await peek<Achievements>('achievements-failed', 600)) ?? await section('achievements-v3', 6 * 3600, async () => {
       const games = live.recent.slice(0, 5);
       const perGame = await Promise.all(games.map(async (g) => {
         const [mine, schema] = await Promise.all([
           steam<{ playerstats?: { achievements?: { apiname?: string; achieved?: number; unlocktime?: number; name?: string; description?: string }[] } }>(
-            '/ISteamUserStats/GetPlayerAchievements/v1/', { steamid: steamId, appid: String(g.appid), l: 'english' }).catch(() => null),
+            '/ISteamUserStats/GetPlayerAchievements/v1/', { steamid: steamId, appid: String(g.appid), l: 'english' })
+            .catch((err) => { failures.push(`${g.appid}: ${err instanceof Error ? err.message : err}`); return null; }),
           steam<{ game?: { availableGameStats?: { achievements?: { name?: string; displayName?: string; description?: string; icon?: string }[] } } }>(
-            '/ISteamUserStats/GetSchemaForGame/v2/', { appid: String(g.appid), l: 'english' }).catch(() => null),
+            '/ISteamUserStats/GetSchemaForGame/v2/', { appid: String(g.appid), l: 'english' })
+            .catch((err) => { failures.push(`${g.appid} schema: ${err instanceof Error ? err.message : err}`); return null; }),
         ]);
         const list = mine?.playerstats?.achievements ?? [];
         if (!list.length) return null;
@@ -165,11 +179,13 @@ app.get('/', async (c) => {
         return { unlocked, progress };
       }));
       const ok = perGame.filter((x): x is NonNullable<typeof x> => !!x);
+      if (failures.length) console.error('gaming achievements:', failures.join(' | '));
+      if (!ok.length && failures.length) throw new Error('achievements unavailable');
       return {
         latest: ok.flatMap((x) => x.unlocked).sort((a, b) => b.unlockedAt.localeCompare(a.unlockedAt)).slice(0, 6),
         progress: ok.map((x) => x.progress),
       };
-    }).catch(() => ({ latest: [] as SteamAchievement[], progress: [] as SteamProgress[] }));
+    }).catch(() => section('achievements-failed', 600, async () => empty));
 
     const stats: GamingStats = {
       steam: {
