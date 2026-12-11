@@ -15,7 +15,15 @@ const GROUPS: Group[] = [
       { name: 'ASUS ROG Azoth', note: 'White 75% wireless keyboard with ROG NX Snow linear switches and PBT keycaps. The board behind my Monkeytype scores.', href: 'https://rog.asus.com/us/keyboards/keyboards/compact/rog-azoth-model/' },
       { name: 'Logitech G502 Lightspeed', note: 'Wireless gaming mouse, in white', href: 'https://www.logitechg.com/en-us/shop/p/g502-lightspeed-wireless-gaming-mouse.910-005565' },
       { name: 'ASUS TUF Gaming VG27BQ', note: '27-inch 1440p monitor at 165 Hz', href: 'https://www.asus.com/us/displays-desktops/monitors/tuf-gaming/tuf-gaming-vg27bq/' },
+    ],
+  },
+  {
+    title: 'Audio and video',
+    items: [
       { name: 'Sennheiser HD 600', note: 'Headphones', href: 'https://us.sennheiser-hearing.com/products/hd-600' },
+      { name: 'FX-Audio DAC-X6', note: 'DAC and headphone amp that drives the HD 600s', href: 'https://www.amazon.com/dp/B07TW2JQNN' },
+      { name: 'Blue Yeti', note: 'USB microphone, in Midnight Blue', href: 'https://www.logitechg.com/en-us/shop/p/yeti-premium-usb-microphone.988-000101' },
+      { name: 'Logitech Brio 101', note: '1080p webcam for meetings and video calls', href: 'https://www.amazon.com/dp/B0BXGFFSL1' },
     ],
   },
   {
@@ -43,7 +51,6 @@ const GROUPS: Group[] = [
   {
     title: 'Music',
     items: [
-      { name: 'Microphone', note: 'Fill in: what you use for Bewitched Cadaver', todo: true },
       { name: 'Recording setup', note: 'Fill in: interface, DAW, plugins', todo: true },
     ],
   },
