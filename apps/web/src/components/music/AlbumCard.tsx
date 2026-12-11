@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTheme } from '../../context/ThemeContext';
 
@@ -48,11 +48,61 @@ function savedSource(): Source {
   try { return localStorage.getItem(STORE_KEY) === 'bandcamp' ? 'bandcamp' : 'spotify'; } catch { return 'spotify'; }
 }
 
-function playerUrl(source: Source, light: boolean) {
-  if (source === 'spotify') return `https://open.spotify.com/embed/album/${ALBUM.spotifyId}?theme=0`;
-  // Bandcamp picks its text color from bgcol, so match the site's theme
-  const bg = light ? 'ffffff' : '0e0b18';
-  return `https://bandcamp.com/EmbeddedPlayer/album=${ALBUM.bandcampId}/size=large/bgcol=${bg}/linkcol=f97316/artwork=none/tracklist=true/`;
+// Bandcamp only offers two backgrounds (gray 333333 or white) and stops
+// growing at 700px wide, so the frame is capped to that and backed in the
+// same color. autoplay=true is passed in case Bandcamp honors it.
+const BANDCAMP_MAX_WIDTH = 700;
+const bandcampBg = (light: boolean) => (light ? '#ffffff' : '#333333');
+const bandcampUrl = (light: boolean) =>
+  `https://bandcamp.com/EmbeddedPlayer/album=${ALBUM.bandcampId}/size=large/bgcol=${light ? 'ffffff' : '333333'}/linkcol=f97316/artwork=none/tracklist=true/autoplay=true/`;
+
+// Spotify's official iFrame API (script from open.spotify.com, allowed in the
+// CSP) is the only way to start its player from the page. Loaded once, on
+// the first press of play.
+type SpotifyController = { play: () => void; destroy: () => void; addListener: (e: string, cb: () => void) => void };
+type SpotifyApi = { createController: (el: HTMLElement, opts: object, cb: (c: SpotifyController) => void) => void };
+let spotifyApi: Promise<SpotifyApi> | null = null;
+
+function loadSpotifyApi(): Promise<SpotifyApi> {
+  spotifyApi ??= new Promise((resolve, reject) => {
+    (window as unknown as { onSpotifyIframeApiReady: (api: SpotifyApi) => void }).onSpotifyIframeApiReady = resolve;
+    const script = document.createElement('script');
+    script.src = 'https://open.spotify.com/embed/iframe-api/v1';
+    script.async = true;
+    script.onerror = () => { spotifyApi = null; reject(new Error('Spotify player script failed')); };
+    document.head.appendChild(script);
+  });
+  return spotifyApi;
+}
+
+const SPOTIFY_EMBED = `https://open.spotify.com/embed/album/${ALBUM.spotifyId}?theme=0`;
+
+/** Spotify player that starts playing once it's ready; a plain embed if the API can't load */
+function SpotifyPlayer({ onReady }: { onReady: () => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [fallback, setFallback] = useState(false);
+  useEffect(() => {
+    let controller: SpotifyController | null = null;
+    let live = true;
+    loadSpotifyApi()
+      .then((api) => {
+        if (!live || !host.current) return;
+        const el = document.createElement('div');
+        host.current.appendChild(el);
+        api.createController(el, { uri: `spotify:album:${ALBUM.spotifyId}`, width: '100%', height: 352 }, (c) => {
+          controller = c;
+          if (!live) return c.destroy();
+          c.addListener('ready', () => { onReady(); c.play(); });
+        });
+      })
+      .catch(() => live && setFallback(true));
+    return () => { live = false; controller?.destroy(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (fallback) {
+    return <iframe title={`${ALBUM.title} by ${ALBUM.band} on Spotify`} src={SPOTIFY_EMBED} onLoad={onReady} className="h-[352px] w-full border-0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" />;
+  }
+  return <div ref={host} className="h-[352px] w-full [&_iframe]:block [&_iframe]:border-0" />;
 }
 
 export default function AlbumCard({ id }: { id?: string }) {
@@ -156,28 +206,39 @@ export default function AlbumCard({ id }: { id?: string }) {
             {/* Clips each player to the rounded corners. Bandcamp draws its own
                 square 1px border, so its frame is pushed 1px past every edge
                 to hide it. */}
-            <div className="relative h-full overflow-hidden rounded-xl" style={{ backgroundColor: theme === 'light' ? '#ffffff' : source === 'spotify' ? '#282828' : '#0e0b18' }}>
+            <motion.div
+              className="relative h-full overflow-hidden rounded-xl"
+              animate={{ maxWidth: source === 'bandcamp' ? BANDCAMP_MAX_WIDTH : 1200 }}
+              transition={{ duration: 0.45, ease: EASE }}
+              style={{ backgroundColor: source === 'bandcamp' ? bandcampBg(theme === 'light') : '#7a3300' }}
+            >
               <AnimatePresence initial={false}>
-                <motion.iframe
+                <motion.div
                   key={frameKey}
-                  title={`${ALBUM.title} by ${ALBUM.band} on ${source === 'spotify' ? 'Spotify' : 'Bandcamp'}`}
-                  src={playerUrl(source, theme === 'light')}
-                  onLoad={() => setLoaded(frameKey)}
                   initial={{ opacity: 0, scale: 0.985 }}
                   animate={{ opacity: loaded === frameKey ? 1 : 0, scale: loaded === frameKey ? 1 : 0.985 }}
                   exit={{ opacity: 0, transition: { duration: 0.2 } }}
                   transition={{ duration: 0.35, ease: EASE }}
-                  className="absolute border-0"
-                  style={
-                    source === 'bandcamp'
-                      ? { top: -1, left: -1, width: 'calc(100% + 2px)', height: height + 2 }
-                      : { top: 0, left: 0, width: '100%', height }
-                  }
-                  allow={source === 'spotify' ? 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture' : undefined}
-                  referrerPolicy="strict-origin-when-cross-origin"
-                />
+                  className="absolute inset-0"
+                >
+                  {source === 'spotify' ? (
+                    <SpotifyPlayer onReady={() => setLoaded(frameKey)} />
+                  ) : (
+                    // Bandcamp draws its own square 1px border; the frame sits
+                    // 1px past every edge so the rounded clip hides it
+                    <iframe
+                      title={`${ALBUM.title} by ${ALBUM.band} on Bandcamp`}
+                      src={bandcampUrl(theme === 'light')}
+                      onLoad={() => setLoaded(frameKey)}
+                      className="absolute border-0"
+                      style={{ top: -1, left: -1, width: 'calc(100% + 2px)', height: height + 2 }}
+                      allow="autoplay"
+                      referrerPolicy="strict-origin-when-cross-origin"
+                    />
+                  )}
+                </motion.div>
               </AnimatePresence>
-            </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
