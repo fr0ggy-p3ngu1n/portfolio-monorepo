@@ -4,16 +4,18 @@ import Footer from '../components/layout/Footer';
 import Hero from '../components/sections/Hero';
 import AboutMe from '../components/sections/AboutMe';
 import Experience from '../components/sections/Experience';
-import Education from '../components/sections/Education';
 import Projects from '../components/sections/Projects';
 import Skills from '../components/sections/Skills';
-import LiveStatus from '../components/sections/LiveStatus';
-import Playground from '../components/sections/Playground';
+import PlaygroundTeaser from '../components/sections/PlaygroundTeaser';
 import Contact from '../components/sections/Contact';
 
 export default function Home() {
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    // Arriving from another page's nav (e.g. /#projects from /playground)
+    const id = window.location.hash.slice(1);
+    const el = id ? document.getElementById(id) : null;
+    if (el) el.scrollIntoView({ behavior: 'instant' });
+    else window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
 
   return (
@@ -21,12 +23,10 @@ export default function Home() {
       <Header />
       <main className="flex-1">
         <Hero />
-        <LiveStatus />
-        <Skills />
         <Experience />
         <Projects />
-        <Playground />
-        <Education />
+        <Skills />
+        <PlaygroundTeaser />
         <AboutMe />
         <Contact />
       </main>

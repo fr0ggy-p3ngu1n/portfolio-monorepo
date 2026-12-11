@@ -109,7 +109,8 @@ const ProjectCard = memo(function ProjectCard({ project, index, onSelect, onWiza
       onClick={() => onSelect(project)}
       initial={{ opacity: 0, y: 40 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-80px' }}
+      // Vertical margin only: in the phone swipe row the next card only peeks in
+      viewport={{ once: true, margin: '-80px 0px' }}
       transition={{
         duration: 0.6,
         delay: index * 0.1,
@@ -277,10 +278,10 @@ export default function Projects() {
           <p className="text-center text-tx-muted">No projects yet — check back soon!</p>
         ) : (
           <>
-            {/* Centered wrap so a short last row sits in the middle */}
-            <div className="flex flex-wrap justify-center gap-6">
+            {/* Phones: a swipe row. md+: centered wrap so a short last row sits in the middle */}
+            <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory -mx-6 px-6 pb-4 scroll-px-6 md:mx-0 md:px-0 md:pb-0 md:gap-6 md:overflow-visible md:flex-wrap md:justify-center">
               {featured.map((project, i) => (
-                <div key={project.id} className="w-full md:w-[calc(50%-0.75rem)] lg:w-[calc((100%-3rem)/3)] flex">
+                <div key={project.id} className="w-[85%] shrink-0 snap-start md:shrink md:w-[calc(50%-0.75rem)] lg:w-[calc((100%-3rem)/3)] flex">
                   <ProjectCard
                     project={project}
                     index={i}
@@ -290,6 +291,11 @@ export default function Projects() {
                 </div>
               ))}
             </div>
+            {featured.length > 1 && (
+              <p className="md:hidden mt-2 text-center text-xs text-tx-muted" aria-hidden="true">
+                Swipe for more →
+              </p>
+            )}
 
             {earlier.length > 0 && (
               <motion.div

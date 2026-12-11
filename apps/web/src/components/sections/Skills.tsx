@@ -1,6 +1,5 @@
 import { useRef, useState, memo } from 'react';
 import { AnimatePresence, motion, useInView } from 'framer-motion';
-import { useTilt } from '../../hooks/useTilt';
 import Icon, { type IconName } from '../Icon';
 
 const SKILLS: { category: string; icon: IconName; description: string; items: string[] }[] = [
@@ -103,25 +102,34 @@ function PythonItem() {
   );
 }
 
+// Compact card: the chips show by default, the paragraph opens on demand.
+// It stays in the page (grid-rows collapse) so crawlers still read it.
 const SkillCard = memo(function SkillCard({ category, icon, description, items }: typeof SKILLS[number]) {
-  const { ref, onMouseMove, onMouseLeave } = useTilt();
+  const [open, setOpen] = useState(false);
+  const bodyId = `skill-${category.replace(/\W+/g, '-').toLowerCase()}`;
   return (
-    <motion.div
-      ref={ref}
-      variants={card}
-      whileHover={{
-        boxShadow: '0 20px 48px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.22), 0 0 32px rgba(236,72,153,0.55), 0 0 64px rgba(236,72,153,0.2)',
-        transition: { boxShadow: { duration: 0 } },
-      }}
-      onMouseMove={onMouseMove}
-      onMouseLeave={onMouseLeave}
-      className="glass rounded-xl p-6 cursor-default flex flex-col gap-4 h-full"
-    >
-      <div className="flex items-center gap-3">
-        <span className="w-10 h-10 rounded-xl glass flex items-center justify-center shrink-0"><Icon name={icon} size={22} /></span>
-        <h3 className="font-semibold text-tx-primary">{category}</h3>
+    <motion.div variants={card} className="glass rounded-xl p-4 flex flex-col gap-3 h-full">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls={bodyId}
+        className="group flex items-center gap-3 text-left cursor-pointer"
+      >
+        <span className="w-8 h-8 rounded-lg glass flex items-center justify-center shrink-0"><Icon name={icon} size={18} /></span>
+        <h3 className="font-semibold text-tx-primary group-hover:text-tx-accent transition-colors flex-1">{category}</h3>
+        <span className="text-xs text-tx-muted group-hover:text-tx-accent transition-colors flex items-center gap-1">
+          {open ? 'Less' : 'More'}
+          <svg className={`w-3.5 h-3.5 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </span>
+      </button>
+      <div
+        id={bodyId}
+        aria-hidden={!open}
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 -mt-3'}`}
+      >
+        <p className="overflow-hidden text-sm text-tx-secondary leading-relaxed">{description}</p>
       </div>
-      <p className="text-sm text-tx-secondary leading-relaxed">{description}</p>
       <div className="flex flex-wrap gap-1.5">
         {items.map((item) =>
           item === 'Python' ? (
@@ -142,7 +150,7 @@ export default function Skills() {
   const isInView = useInView(ref, { once: true, margin: '-80px' });
 
   return (
-    <section id="skills" className="bg-bg-surface py-20">
+    <section id="skills" className="bg-bg-base py-20">
       <div className="max-w-6xl mx-auto px-6">
         <motion.h2
           className="text-3xl font-bold text-tx-primary mb-3 text-center"
@@ -166,7 +174,7 @@ export default function Skills() {
           variants={container}
           initial="hidden"
           animate={isInView ? 'show' : 'hidden'}
-          className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start"
+          className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start"
         >
           {SKILLS.map((skill) => (
             <SkillCard key={skill.category} {...skill} />

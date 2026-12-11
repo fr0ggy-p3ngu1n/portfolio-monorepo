@@ -292,7 +292,7 @@ export default function AboutMe() {
   const [gameOpen, setGameOpen] = useState(false);
 
   return (
-    <section id="about" className="bg-bg-surface py-20">
+    <section id="about" className="bg-bg-base py-20">
       <div className="max-w-4xl mx-auto px-6">
         <motion.h2
           className="text-3xl font-bold text-tx-primary mb-3 text-center"

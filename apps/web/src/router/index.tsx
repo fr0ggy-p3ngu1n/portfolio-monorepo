@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import Home from '../pages/Home';
 import NotFound from '../pages/NotFound';
+import PlaygroundPage from '../pages/PlaygroundPage';
 import { ProtectedRoute } from './ProtectedRoute';
 
 // Admin pages are lazy-loaded — non-admin visitors never download this code
@@ -20,6 +21,10 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <Home />,
+  },
+  {
+    path: '/playground',
+    element: <PlaygroundPage />,
   },
   {
     path: '/admin/login',

@@ -99,7 +99,7 @@ export default function Contact() {
     'w-full px-3 py-2 glass rounded-lg text-base md:text-sm text-tx-primary placeholder:text-tx-muted focus:outline-none focus:ring-2 focus:ring-pink-500/50 transition-all';
 
   return (
-    <section id="contact" className="py-20 bg-bg-base">
+    <section id="contact" className="py-20 bg-bg-surface">
       <div className="max-w-5xl mx-auto px-6">
         <motion.div
           initial={{ opacity: 0, y: 30 }}

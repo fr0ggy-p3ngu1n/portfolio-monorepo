@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 
 type Role = {
@@ -103,7 +103,61 @@ const JOBS: Job[] = [
   },
 ];
 
+// Older roles fold to one line so the section stays short. The bullets stay in
+// the page (collapsed with a grid-rows transition), so crawlers still see them.
+function RoleBlock({ role, open, onToggle, delay }: { role: Role; open: boolean; onToggle: () => void; delay: number }) {
+  const bodyId = `role-${role.title.replace(/\W+/g, '-').toLowerCase()}-${(role.period ?? '').replace(/\W+/g, '')}`;
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: '-60px' }}
+      transition={{ duration: 0.5, delay }}
+    >
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={bodyId}
+        className="group w-full text-left flex flex-wrap items-baseline gap-x-3 gap-y-0.5 cursor-pointer"
+      >
+        <h4 className="font-semibold text-tx-primary group-hover:text-tx-accent transition-colors">{role.title}</h4>
+        {role.period && <span className="text-xs text-tx-muted">{role.period}</span>}
+        <span className="ml-auto text-xs text-tx-muted group-hover:text-tx-accent transition-colors flex items-center gap-1">
+          {open ? 'Hide' : `${role.bullets.length} highlights`}
+          <svg className={`w-3.5 h-3.5 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </span>
+      </button>
+      <div
+        id={bodyId}
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+        aria-hidden={!open}
+      >
+        <div className="overflow-hidden">
+          <ul className="space-y-2.5 border-l border-bd-primary pl-4 mt-3">
+            {role.bullets.map((b, i) => (
+              <li key={i} className="flex gap-2.5 text-sm text-tx-secondary leading-relaxed">
+                <span className="mt-[7px] shrink-0 w-1.5 h-1.5 rounded-full bg-pink-700" />
+                {b}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
 export default function Experience() {
+  // Only the current role starts open
+  const [open, setOpen] = useState<Set<string>>(() => new Set(['0-0']));
+  const toggle = (key: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
   const timelineRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
     target: timelineRef,
@@ -178,39 +232,43 @@ export default function Experience() {
                 </div>
 
                 {/* Roles */}
-                <div className="space-y-6">
+                <div className="space-y-5">
                   {job.roles.map((role, roleIndex) => (
-                    <motion.div
+                    <RoleBlock
                       key={role.title}
-                      initial={{ opacity: 0, y: 16 }}
-                      whileInView={{ opacity: 1, y: 0 }}
-                      viewport={{ once: true, margin: '-60px' }}
-                      transition={{
-                        duration: 0.5,
-                        delay: jobIndex * 0.08 + roleIndex * 0.06,
-                      }}
-                    >
-                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 mb-3">
-                        <h4 className="font-semibold text-tx-primary">{role.title}</h4>
-                        {role.period && <span className="text-xs text-tx-muted">{role.period}</span>}
-                      </div>
-                      {role.bullets.length > 0 && (
-                        <ul className="space-y-2.5 border-l border-bd-primary pl-4">
-                          {role.bullets.map((b, i) => (
-                            <li key={i} className="flex gap-2.5 text-sm text-tx-secondary leading-relaxed">
-                              <span className="mt-[7px] shrink-0 w-1.5 h-1.5 rounded-full bg-pink-700" />
-                              {b}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </motion.div>
+                      role={role}
+                      open={open.has(`${jobIndex}-${roleIndex}`)}
+                      onToggle={() => toggle(`${jobIndex}-${roleIndex}`)}
+                      delay={jobIndex * 0.08 + roleIndex * 0.06}
+                    />
                   ))}
                 </div>
               </motion.div>
             ))}
           </div>
         </div>
+
+        {/* Education, folded in from its own section */}
+        <motion.div
+          id="education"
+          className="mt-14 md:ml-10 glass rounded-xl p-5 flex flex-col sm:flex-row sm:items-center gap-4 scroll-mt-24"
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-60px' }}
+          transition={{ duration: 0.5 }}
+        >
+          <img src="/asu-logo.svg" alt="Arizona State University logo" className="w-24 h-14 object-contain shrink-0" />
+          <div className="flex-1">
+            <p className="text-xs font-mono text-tx-accent/80 mb-0.5">Education</p>
+            <h3 className="font-semibold text-tx-primary">B.S. Software Engineering</h3>
+            <p className="text-sm text-tx-secondary">Arizona State University, Polytechnic Campus</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {['3.8 GPA', 'High Honors', 'Honor Roll'].map((h) => (
+              <span key={h} className="tag text-xs text-tx-primary px-2.5 py-1 rounded-full">{h}</span>
+            ))}
+          </div>
+        </motion.div>
       </div>
     </section>
   );

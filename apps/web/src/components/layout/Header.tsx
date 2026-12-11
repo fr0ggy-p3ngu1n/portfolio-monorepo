@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useReadingTools } from '../../context/ReadingToolsContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -8,11 +8,12 @@ import { RESUME_URL } from '../../lib/api';
 import BrandMark from '../BrandMark';
 import Icon from '../Icon';
 
-const NAV_SECTIONS = [
-  { label: 'Skills',     id: 'skills'     },
+// Homepage sections, plus the Playground, which has its own page
+const NAV_SECTIONS: { label: string; id: string; page?: string }[] = [
   { label: 'Experience', id: 'experience' },
   { label: 'Projects',   id: 'projects'   },
-  { label: 'Education',  id: 'education'  },
+  { label: 'Skills',     id: 'skills'     },
+  { label: 'Playground', id: 'playground', page: '/playground' },
   { label: 'About',      id: 'about'      },
   { label: 'Contact',    id: 'contact'    },
 ];
@@ -22,6 +23,9 @@ export default function Header() {
   const [activeId, setActiveId]   = useState('');
   const { theme, toggle }         = useTheme();
   const { panelOpen, setPanelOpen } = useReadingTools();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const onHome = pathname === '/';
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -32,16 +36,19 @@ export default function Header() {
       },
       { rootMargin: '-20% 0px -70% 0px', threshold: 0 },
     );
+    if (pathname === '/playground') setActiveId('playground');
     NAV_SECTIONS.forEach(({ id }) => {
       const el = document.getElementById(id);
       if (el) observer.observe(el);
     });
     return () => observer.disconnect();
-  }, []);
+  }, [pathname]);
 
-  const handleNavClick = (id: string) => {
-    smoothScrollTo(id);
+  const handleNavClick = (id: string, page?: string) => {
     setMenuOpen(false);
+    if (page) navigate(page);
+    else if (onHome) smoothScrollTo(id);
+    else navigate(`/#${id}`);
   };
 
   return (
@@ -62,10 +69,10 @@ export default function Header() {
           >
             <span>⌘K</span>
           </button>
-          {NAV_SECTIONS.map(({ label, id }) => (
+          {NAV_SECTIONS.map(({ label, id, page }) => (
             <button
               key={id}
-              onClick={() => smoothScrollTo(id)}
+              onClick={() => handleNavClick(id, page)}
               className={`transition-colors cursor-pointer ${
                 activeId === id
                   ? 'text-tx-accent'
@@ -177,13 +184,13 @@ export default function Header() {
             className="md:hidden overflow-hidden border-t border-bd-primary bg-bg-base"
           >
             <nav className="flex flex-col px-6 py-4 gap-1">
-              {NAV_SECTIONS.map(({ label, id }, i) => (
+              {NAV_SECTIONS.map(({ label, id, page }, i) => (
                 <motion.button
                   key={id}
                   initial={{ opacity: 0, x: -12 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 0.06 + i * 0.05, duration: 0.28, ease: 'easeOut' }}
-                  onClick={() => handleNavClick(id)}
+                  onClick={() => handleNavClick(id, page)}
                   className={`text-left py-3 text-sm font-medium transition-colors border-b border-bd-secondary last:border-0 cursor-pointer ${
                     activeId === id
                       ? 'text-tx-accent'

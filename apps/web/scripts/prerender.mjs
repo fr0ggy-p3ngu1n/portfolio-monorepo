@@ -59,6 +59,8 @@ const page = shell.replace(
 );
 
 await writeFile(path.join(dist, 'index.html'), page);
+await mkdir(path.join(dist, 'playground'), { recursive: true });
+await writeFile(path.join(dist, 'playground', 'index.html'), shell);
 await mkdir(path.join(dist, 'admin'), { recursive: true });
 await writeFile(path.join(dist, 'admin', 'index.html'), shell);
 await writeFile(path.join(dist, '404.html'), shell);

@@ -24,12 +24,18 @@ export default function CommandPalette() {
   const rt = useReadingTools();
 
   const close = () => { setOpen(false); setQuery(''); };
-  const nav = (id: string) => { smoothScrollTo(id); close(); };
+  // The palette sits outside the router, so off the homepage it navigates by URL
+  const nav = (id: string) => {
+    if (window.location.pathname === '/') smoothScrollTo(id);
+    else window.location.assign(`/#${id}`);
+    close();
+  };
 
   const ALL_ITEMS: Item[] = [
-    { group: 'Navigate', icon: 'zap', label: 'Skills',      action: () => nav('skills') },
     { group: 'Navigate', icon: 'briefcase', label: 'Experience',  action: () => nav('experience') },
     { group: 'Navigate', icon: 'rocket', label: 'Projects',    action: () => nav('projects') },
+    { group: 'Navigate', icon: 'zap', label: 'Skills',      action: () => nav('skills') },
+    { group: 'Navigate', icon: 'sparkles', label: 'Playground', action: () => { window.location.assign('/playground'); close(); } },
     { group: 'Navigate', icon: 'cap', label: 'Education',   action: () => nav('education') },
     { group: 'Navigate', icon: 'user', label: 'About',       action: () => nav('about') },
     { group: 'Navigate', icon: 'mail', label: 'Contact',    action: () => nav('contact') },
