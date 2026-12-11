@@ -34,6 +34,13 @@ const SOURCES: { id: Source; label: string; logo: ReactNode; height: number }[] 
   { id: 'bandcamp', label: 'Bandcamp', logo: <BandcampLogo />, height: 472 },
 ];
 const EASE = [0.22, 1, 0.36, 1] as const;
+
+// Accents taken from the cover (gold, fire orange, ember red) instead of the
+// site's pink, so the card reads as part of the album
+const FIRE = {
+  dark:  { text: 'text-orange-300', pill: 'bg-orange-500/20', hover: 'hover:text-orange-300' },
+  light: { text: 'text-orange-700', pill: 'bg-orange-500/15', hover: 'hover:text-orange-700' },
+};
 const STORE_KEY = 'album-source';
 
 function savedSource(): Source {
@@ -45,7 +52,7 @@ function playerUrl(source: Source, light: boolean) {
   if (source === 'spotify') return `https://open.spotify.com/embed/album/${ALBUM.spotifyId}?theme=0`;
   // Bandcamp picks its text color from bgcol, so match the site's theme
   const bg = light ? 'ffffff' : '0e0b18';
-  return `https://bandcamp.com/EmbeddedPlayer/album=${ALBUM.bandcampId}/size=large/bgcol=${bg}/linkcol=ec4899/artwork=none/tracklist=true/`;
+  return `https://bandcamp.com/EmbeddedPlayer/album=${ALBUM.bandcampId}/size=large/bgcol=${bg}/linkcol=f97316/artwork=none/tracklist=true/`;
 }
 
 export default function AlbumCard({ id }: { id?: string }) {
@@ -57,6 +64,7 @@ export default function AlbumCard({ id }: { id?: string }) {
   const [loaded, setLoaded] = useState<string | null>(null);
   const height = SOURCES.find((s) => s.id === source)!.height;
   const frameKey = source + theme;
+  const fire = FIRE[theme === 'light' ? 'light' : 'dark'];
 
   const choose = (s: Source) => {
     setSource(s);
@@ -69,22 +77,33 @@ export default function AlbumCard({ id }: { id?: string }) {
         <button
           type="button"
           onClick={() => setPlaying(true)}
-          className="group relative shrink-0 w-full sm:w-40 aspect-square overflow-hidden rounded-xl focus-visible:outline-2 focus-visible:outline-pink-500"
+          className="group relative shrink-0 w-full sm:w-40 aspect-square overflow-hidden rounded-xl focus-visible:outline-2 focus-visible:outline-orange-400"
           aria-label={`Play ${ALBUM.title} on ${source === 'spotify' ? 'Spotify' : 'Bandcamp'}`}
         >
           <img src={ALBUM.cover} alt={`${ALBUM.title} album cover`} width={600} height={600} loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
-          {!playing && (
-            <span className="absolute inset-0 flex items-center justify-center bg-black/25 group-hover:bg-black/40 transition-colors">
-              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-pink-500 text-white shadow-lg transition-transform group-hover:scale-110">
-                <svg viewBox="0 0 24 24" className="h-6 w-6 translate-x-0.5" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.87l11-6.5a1 1 0 0 0 0-1.74l-11-6.5A1 1 0 0 0 8 5.5Z" /></svg>
-              </span>
-            </span>
-          )}
+          <AnimatePresence>
+            {!playing && (
+              <motion.span
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                transition={{ duration: 0.3, ease: EASE }}
+                className="absolute inset-0 grid place-items-center bg-black/10 group-hover:bg-black/25 transition-colors"
+              >
+                {/* Liquid glass: blurred, saturated cover showing through a
+                    fire-tinted lens, with a bright rim and a specular highlight */}
+                <span className="relative grid h-16 w-16 place-items-center overflow-hidden rounded-full border border-white/60 bg-gradient-to-br from-amber-50/30 via-orange-300/5 to-red-950/25 text-white backdrop-blur-[5px] backdrop-saturate-200 backdrop-brightness-110 shadow-[inset_0_1.5px_1px_rgba(255,255,255,0.85),inset_0_-1px_1px_rgba(255,255,255,0.35),inset_0_-12px_20px_rgba(69,10,10,0.3),0_10px_30px_rgba(69,10,10,0.45)] transition-transform duration-300 group-hover:scale-110">
+                  <span className="pointer-events-none absolute inset-x-3 top-[3px] h-[45%] rounded-full bg-gradient-to-b from-white/45 to-transparent" aria-hidden="true" />
+                  <svg viewBox="0 0 24 24" className="relative h-7 w-7 drop-shadow-[0_1px_2px_rgba(124,45,18,0.6)]" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.87l11-6.5a1 1 0 0 0 0-1.74l-11-6.5A1 1 0 0 0 8 5.5Z" /></svg>
+                </span>
+              </motion.span>
+            )}
+          </AnimatePresence>
         </button>
 
         <div className="min-w-0 flex flex-col gap-3">
           <div>
-            <p className="text-xs font-mono text-tx-accent/80">My debut album</p>
+            <p className={`text-xs font-mono ${fire.text}`}>My debut album</p>
             <h3 className="mt-1 text-xl font-semibold text-tx-primary">{ALBUM.title}</h3>
             <p className="text-sm text-tx-secondary mt-0.5">
               {ALBUM.band} · {ALBUM.year} · {ALBUM.tracks} tracks
@@ -102,10 +121,10 @@ export default function AlbumCard({ id }: { id?: string }) {
                   role="radio"
                   aria-checked={source === s.id}
                   onClick={() => choose(s.id)}
-                  className={`relative flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors ${source === s.id ? 'text-tx-accent' : 'text-tx-secondary hover:text-tx-primary'}`}
+                  className={`relative flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors ${source === s.id ? fire.text : 'text-tx-secondary hover:text-tx-primary'}`}
                 >
                   {source === s.id && (
-                    <motion.span layoutId="album-source-pill" className="absolute inset-0 rounded-full bg-pink-500/15" transition={{ duration: 0.3, ease: EASE }} />
+                    <motion.span layoutId="album-source-pill" className={`absolute inset-0 rounded-full ${fire.pill}`} transition={{ duration: 0.3, ease: EASE }} />
                   )}
                   <span className="relative">{s.logo}</span>
                   <span className="relative">{s.label}</span>
@@ -116,7 +135,7 @@ export default function AlbumCard({ id }: { id?: string }) {
               href={source === 'spotify' ? ALBUM.spotify : ALBUM.bandcamp}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs text-tx-secondary hover:text-tx-accent transition-colors"
+              className={`text-xs text-tx-secondary ${fire.hover} transition-colors`}
             >
               Open on {source === 'spotify' ? 'Spotify' : 'Bandcamp'} ↗
             </a>
