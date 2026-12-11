@@ -5,6 +5,7 @@ import PageTransition from '../components/layout/PageTransition';
 import Hero from '../components/sections/Hero';
 import AboutMe from '../components/sections/AboutMe';
 import Experience from '../components/sections/Experience';
+import Shipping from '../components/sections/Shipping';
 import Projects from '../components/sections/Projects';
 import Skills from '../components/sections/Skills';
 import PlaygroundTeaser from '../components/sections/PlaygroundTeaser';
@@ -26,6 +27,7 @@ export default function Home() {
       <PageTransition>
         <Hero />
         <Experience />
+        <Shipping />
         <Projects />
         <Skills />
         <PlaygroundTeaser />
