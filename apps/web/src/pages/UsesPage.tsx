@@ -15,7 +15,7 @@ const GROUPS: Group[] = [
       { name: 'Keyboard', note: 'Fill in: the board behind those Monkeytype scores (switches, keycaps)', todo: true },
       { name: 'Mouse or trackpad', note: 'Fill in', todo: true },
       { name: 'External display', note: 'Fill in, or delete this row if you work on the built-in screen', todo: true },
-      { name: 'Headphones', note: 'Fill in', todo: true },
+      { name: 'Sennheiser HD 600', note: 'Headphones', href: 'https://us.sennheiser-hearing.com/products/hd-600' },
     ],
   },
   {
