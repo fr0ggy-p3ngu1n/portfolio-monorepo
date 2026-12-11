@@ -11,17 +11,18 @@ const GROUPS: Group[] = [
   {
     title: 'Desk',
     items: [
-      { name: 'Computer', note: 'Fill in: your Mac model and specs', todo: true },
+      { name: 'MacBook Air 13-inch (M4, 2025)', note: '10-core M4, 16 GB of memory, 512 GB of storage. Everything on this site was built on it.' },
       { name: 'Keyboard', note: 'Fill in: the board behind those Monkeytype scores (switches, keycaps)', todo: true },
       { name: 'Mouse or trackpad', note: 'Fill in', todo: true },
-      { name: 'Display', note: 'Fill in', todo: true },
+      { name: 'External display', note: 'Fill in, or delete this row if you work on the built-in screen', todo: true },
       { name: 'Headphones', note: 'Fill in', todo: true },
     ],
   },
   {
     title: 'Writing code',
     items: [
-      { name: 'Editor', note: 'Fill in: your editor, theme and font', todo: true },
+      { name: 'Sublime Text', note: 'Editor', href: 'https://www.sublimetext.com' },
+      { name: 'Android Studio', note: 'Android builds and emulators for Sprout' },
       { name: 'iTerm2', note: 'Terminal', href: 'https://iterm2.com' },
       { name: 'Claude Code', note: 'For architecture questions, debugging hard problems and building features faster', href: 'https://claude.com/claude-code' },
       { name: 'GitHub Copilot', note: 'Completions and refactors in the editor', href: 'https://github.com/features/copilot' },

@@ -4,6 +4,7 @@ import { useTilt } from '../../hooks/useTilt';
 import Icon, { type IconName } from '../Icon';
 import { useTypingStats, topBest } from '../../lib/typing';
 import { useMusicStats } from '../../lib/music';
+import { Link } from 'react-router-dom';
 // The game only loads when someone summons it; the hold starts the download early.
 const loadRingRunner = () => import('../RingRunner');
 const RingRunner = lazy(loadRingRunner);
@@ -381,6 +382,11 @@ export default function AboutMe() {
             </motion.div>
           ))}
         </motion.div>
+        <p className="mt-10 text-center">
+          <Link to="/uses" className="text-sm font-medium text-tx-secondary hover:text-tx-accent transition-colors">
+            See the gear and tools I use →
+          </Link>
+        </p>
       </div>
 
       {/* Easter egg — LOTR runner game */}

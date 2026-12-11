@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useReadingTools } from '../../context/ReadingToolsContext';
 import { useTheme } from '../../context/ThemeContext';
 import { smoothScrollTo } from '../../lib/smoothScroll';
-import { RESUME_URL } from '../../lib/api';
 import BrandMark from '../BrandMark';
 import Icon from '../Icon';
 
@@ -93,8 +92,8 @@ export default function Header() {
             LinkedIn ↗
           </a>
           <motion.a
-            href={RESUME_URL}
-            download="Matthew Sullivan - Resume.pdf"
+            href="/resume"
+            onClick={(e) => { e.preventDefault(); navigate('/resume'); }}
             className="glass-accent relative overflow-hidden px-3 py-1.5 text-pink-300 hover:text-pink-100 rounded-lg transition-colors flex items-center gap-1"
             whileHover={{
               boxShadow: '0 0 20px rgba(236,72,153,0.45)',
@@ -105,10 +104,10 @@ export default function Header() {
             <span className="relative z-10">Resume</span>
             <motion.span
               className="relative z-10"
-              animate={{ y: [0, 3, 0] }}
+              animate={{ x: [0, 3, 0] }}
               transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
             >
-              ↓
+              →
             </motion.span>
             <span
               className="absolute inset-0 animate-shimmer pointer-events-none"
@@ -218,17 +217,16 @@ export default function Header() {
                 initial={{ opacity: 0, x: -12 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: 0.06 + (NAV_SECTIONS.length + 1) * 0.05, duration: 0.28, ease: 'easeOut' }}
-                href={RESUME_URL}
-                download="Matthew Sullivan - Resume.pdf"
-                onClick={() => setMenuOpen(false)}
+                href="/resume"
+                onClick={(e) => { e.preventDefault(); setMenuOpen(false); navigate('/resume'); }}
                 className="py-3 text-sm font-medium text-tx-accent transition-colors flex items-center gap-1"
               >
                 <span>Resume</span>
                 <motion.span
-                  animate={{ y: [0, 3, 0] }}
+                  animate={{ x: [0, 3, 0] }}
                   transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
                 >
-                  ↓
+                  →
                 </motion.span>
               </motion.a>
               <motion.button
