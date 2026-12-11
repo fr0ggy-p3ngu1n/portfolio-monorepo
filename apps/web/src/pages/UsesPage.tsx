@@ -21,7 +21,7 @@ const GROUPS: Group[] = [
   {
     title: 'Writing code',
     items: [
-      { name: 'Sublime Text', note: 'Editor', href: 'https://www.sublimetext.com' },
+      { name: 'VS Code', note: 'Main editor, with the Dracula theme', href: 'https://code.visualstudio.com' },
       { name: 'Android Studio', note: 'Android builds and emulators for Sprout' },
       { name: 'iTerm2', note: 'Terminal', href: 'https://iterm2.com' },
       { name: 'Claude Code', note: 'For architecture questions, debugging hard problems and building features faster', href: 'https://claude.com/claude-code' },
