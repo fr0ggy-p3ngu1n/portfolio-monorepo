@@ -4,6 +4,7 @@ import ActivityGrid from '../playground/ActivityGrid';
 import LedPanel from '../playground/LedPanel';
 import TypingCard from '../playground/TypingCard';
 import MusicCard from '../music/MusicCard';
+import GamingCard from '../gaming/GamingCard';
 
 // Small live demos running on the same stack as the rest of the site
 export default function Playground() {
@@ -34,6 +35,7 @@ export default function Playground() {
           <ActivityGrid />
           <TypingCard />
           <MusicCard />
+          <GamingCard />
         </div>
       </div>
     </section>

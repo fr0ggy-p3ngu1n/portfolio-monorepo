@@ -7,6 +7,7 @@ const DEMOS = [
   { title: 'GitHub activity', text: 'Every commit across my public repos, refreshed every few minutes.' },
   { title: 'Typing speed', text: 'My Monkeytype personal bests, pulled live through the API.' },
   { title: 'Listening', text: 'What I\'m playing right now, live from Last.fm.' },
+  { title: 'Gaming', text: 'Steam hours, recent games and achievements, plus my PlayStation trophies.' },
 ];
 
 // Homepage stand-in for the Playground, which now has its own page

@@ -50,6 +50,7 @@ portfolio/
 │   │       │   │                  # /playground: Playground, LiveStatus
 │   │       │   ├── playground/    # CardMaker, LedPanel, ActivityGrid, TypingCard
 │   │       │   ├── music/         # MusicCard (Playground + homepage), ArtTile
+│   │       │   ├── gaming/        # GamingCard (Playground + homepage)
 │   │       │   ├── ReleaseBadge.tsx # Latest GitHub release pill
 │   │       │   ├── Portrait.tsx   # Hero headshot in the brand ring (Goose on click)
 │   │       │   ├── EasterEggs.tsx # All global easter egg listeners
@@ -61,7 +62,7 @@ portfolio/
 │   │       │   └── ScrollProgress.tsx
 │   │       ├── context/           # ThemeContext, AuthContext
 │   │       ├── hooks/             # useTilt (3-D card effect, gyroscope on mobile)
-│   │       ├── lib/               # api.ts, content.ts, contentIndex.ts, music.ts, typing.ts, releases.ts,
+│   │       ├── lib/               # api.ts, content.ts, contentIndex.ts, music.ts, gaming.ts, typing.ts, releases.ts,
 │   │       │                      # prerendered.ts, nowMonth.ts, smoothScroll.ts, gameAudio.ts, token.ts
 │   │       ├── pages/             # Home, PlaygroundPage, NotesIndexPage, NotePage, ProjectPage, UsesPage, ResumePage,
 │   │       │                      # admin/Dashboard (+ NowSection, LeaderboardSection, AnalyticsSection), admin/Login, admin/ProjectForm
@@ -69,7 +70,7 @@ portfolio/
 │   └── api/               # Hono REST API (Cloudflare Workers)
 │       └── src/
 │           ├── middleware/        # CORS, adminAuth (JWT guard)
-│           └── routes/            # auth, projects, contact, resume, og, leaderboard, analytics, status, activity, now, music
+│           └── routes/            # auth, projects, contact, resume, og, leaderboard, analytics, status, activity, now, music, gaming
 │       └── migrations/            # D1 schema migrations (0001–0006)
 └── packages/
     └── shared/            # Zod schemas + TypeScript types (consumed by both apps)
@@ -103,6 +104,7 @@ portfolio/
 - **Page transitions** — pages fade and lift in when you navigate between them (`PageTransition`); the first page of a visit renders as-is so pre-rendered content is never hidden. Pages other than the homepage have back buttons at the top and bottom (`PageShell`): Back to home, except a note, which goes back to the Notes list
 - **Typing speed** (Playground) — personal bests per test length (Timed / Word count toggle), totals, streak and 60s leaderboard placement from my public Monkeytype profile; the Gamer card in About shows the fastest. Fetched from the visitor's browser (`lib/typing.ts`): Monkeytype allows any origin and rate-limits per IP, and from Cloudflare's shared Worker IPs a server route always got 429. A daily-activity heatmap appears if the profile's activity is made public
 - **Listening (Last.fm)** — on the homepage (About) and the Playground: now playing (or last played), plays per day, genres from top artists' tags, a 7 days / 30 days / 12 months / all time toggle for a 3×3 top albums grid, top artists and top tracks, recently played, and plays per week for 12 weeks. Missing album art gets an initials tile. The Metal Vocalist card shows what's playing, or this week's top artist. Data from `/api/music`; the card hides if Last.fm isn't configured or is down
+- **Gaming (Steam + PlayStation)** — on the homepage (About) and the Playground: Steam level, games owned and total hours; playing now (or last played); the last two weeks with hours; most played all time as cover art; latest achievements and achievement progress in recent games; PlayStation as the PSNProfiles trophy card; links to Steam, Exophase and PSNProfiles. The Gamer card shows what's playing on Steam, or the most played game lately. Data from `/api/gaming`. Exophase and PSNProfiles have no public API and block automated requests, so they're linked rather than read
 - **Try it live** — project cards can link straight to a project's interactive demo (`demoUrl` / `demoLabel`, editable in the admin)
 - **Reading tools** — from ClearPath: a reading ruler, a dyslexia-friendly font (self-hosted OpenDyslexic, content only), and read-aloud of the section in view with word highlighting via the CSS Custom Highlight API; settings persist (header book icon, mobile menu, ⌘K; `components/ReadingTools.tsx`, `lib/readAloud.ts`). Speech is queued one phrase at a time; in Firefox (macOS) `speechSynthesis.cancel()` jams the engine until reload, so Stop there lets the current short phrase finish while the highlight follows it. Add `?debug-speech` to the URL to log every speech step to the console
 - **Goose** — hover or tap the Cat Dad card for photos of my cat
@@ -200,7 +202,7 @@ pnpm dev
 
 Local setup notes:
 - **Admin login:** `ADMIN_PASSWORD_HASH` in `.env.example` is a placeholder, so nothing can log in until you replace it with a real bcrypt hash (see [Auth](#auth)). It's local only; the live password is a Worker secret.
-- **Live cards:** add `GITHUB_TOKEN` and `LASTFM_API_KEY` to `apps/api/.dev.vars` for the activity and Last.fm cards; without them those routes answer 503 and the cards hide.
+- **Live cards:** add `GITHUB_TOKEN`, `LASTFM_API_KEY` and `STEAM_API_KEY` to `apps/api/.dev.vars` for the activity, Last.fm and Gaming cards; without them those routes answer 503 and the cards hide.
 - **Local data:** the local D1 starts empty. Apply migrations with `pnpm --filter api db:migrate:local`, then copy the live projects and Now card if you want the site to look real: `wrangler d1 export portfolio-db --remote --table Project --no-schema --output projects.sql` (same for `Setting`) and `wrangler d1 execute portfolio-db --local --file projects.sql`.
 
 To preview the site against the live API instead (real projects and Now card, read-only), run just the web app with `VITE_API_URL=https://api.matthewsullivan.dev pnpm --filter web exec vite`. The API allows `localhost:5173` in CORS.
@@ -237,6 +239,7 @@ To preview the site against the live API instead (real projects and Now card, re
 | GET | `/api/leaderboard/all` | JWT | Every score, for moderation |
 | DELETE | `/api/leaderboard/:id` | JWT | Delete a score |
 | GET | `/api/activity` | — | GitHub contribution calendar + latest public commits (cached 5 min; 30/min per IP) |
+| GET | `/api/gaming` | — | Steam activity, achievements and links (sections cached separately; 30/min per IP) |
 | GET | `/api/music` | — | Last.fm listening, `?period=7day\|1month\|12month\|overall` (sections cached separately; 30/min per IP) |
 | GET | `/api/analytics` | JWT | Page views for the admin dashboard (`?days=1–90`) |
 
@@ -273,9 +276,10 @@ wrangler secret put CLOUDFLARE_API_TOKEN    # Analytics read, for /api/analytics
 wrangler secret put CLOUDFLARE_ACCOUNT_ID
 wrangler secret put GITHUB_TOKEN            # fine-grained, public repositories read-only, no permissions; for /api/activity
 wrangler secret put LASTFM_API_KEY          # Last.fm API key (last.fm/api/account/create), for /api/music
+wrangler secret put STEAM_API_KEY           # Steam Web API key (steamcommunity.com/dev/apikey), for /api/gaming
 ```
 
-`LASTFM_USER` (the Last.fm username) is a plain var in `apps/api/wrangler.toml`, not a secret.
+`LASTFM_USER` (Last.fm username) and `STEAM_ID` (SteamID64) are plain vars in `apps/api/wrangler.toml`, not secrets. Steam only returns games and hours if the profile's "Game details" privacy setting is Public.
 
 The custom domain is set in `apps/api/wrangler.toml` (`routes`, `custom_domain = true`); the `workers.dev` URL is off.
 
@@ -349,6 +353,9 @@ Freestanding C (`-nostdlib -ffreestanding`, one 64 KB memory page, 8 KB stack): 
 - genres: 24 hours (top tags of the top 8 artists of the last 12 months, weighted by plays, with tags like "seen live" dropped).
 
 Expiry is checked in code with an `x-stored-at` header, like the activity card. After a failure, a 2-minute marker answers 502 without calling Last.fm, so an outage can't turn traffic into Last.fm calls. Album art must come from Last.fm's image CDN (`lastfm.freetls.fastly.net` or `lastfm-img.freetls.fastly.net`), and the grey placeholder star is dropped. The page refreshes every range in use every 90 s while the tab is visible (`lib/music.ts`).
+
+### Gaming card (`components/gaming/GamingCard.tsx`, `routes/gaming.ts`)
+`GET /api/gaming` uses Steam's official Web API with `STEAM_API_KEY` (limits are per key, so a Worker is fine). Sections are cached at the edge like the Last.fm card: player summary and the last two weeks 90 s; library, level and top games 6 h; achievements in recent games 6 h; header art per game 7 days. Art: the classic `store_item_assets/.../header.jpg` works for most games; newer releases use per-version paths, so a 404 falls back to the store API's `header_image`. Achievement icons are rewritten to the `community_assets` path, since the schema's `steamcdn-a` address 404s for newer games. PlayStation is the PSNProfiles signature card (`card.psnprofiles.com/1/<user>.png`), which is served for embedding.
 
 ### Typing card (`components/playground/TypingCard.tsx`, `lib/typing.ts`)
 Monkeytype's public profile endpoint needs no key, allows any origin, and limits each IP to 100 profile requests an hour. A Worker route got 429 every time because Cloudflare's egress IPs are shared, so the page calls Monkeytype directly from the visitor's browser (one request shared by the Playground card and the Gamer card) and trims the response there.

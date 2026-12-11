@@ -5,6 +5,8 @@ import Icon, { type IconName } from '../Icon';
 import { useTypingStats, topBest } from '../../lib/typing';
 import { useMusicStats } from '../../lib/music';
 import MusicCard from '../music/MusicCard';
+import GamingCard from '../gaming/GamingCard';
+import { useGamingStats, fmtHours } from '../../lib/gaming';
 import { Link } from 'react-router-dom';
 // The game only loads when someone summons it; the hold starts the download early.
 const loadRingRunner = () => import('../RingRunner');
@@ -222,6 +224,22 @@ function GooseCard({ interest }: { interest: Interest }) {
   );
 }
 
+// ─── Gamer card: what's on Steam ──────────────────────────────────────────────
+function SteamLine() {
+  const stats = useGamingStats();
+  const s = stats?.steam;
+  if (s?.nowPlaying) {
+    return <p className="text-sm text-tx-secondary mt-2">Playing now on Steam: <span className="text-tx-primary">{s.nowPlaying.name}</span></p>;
+  }
+  const top = s?.recent[0];
+  if (!top?.hours2w) return null;
+  return (
+    <p className="text-sm text-tx-secondary mt-2">
+      Most played lately: <span className="text-tx-primary">{top.name}</span> ({fmtHours(top.hours2w)} h in two weeks)
+    </p>
+  );
+}
+
 // ─── Gamer card: live Monkeytype stat ─────────────────────────────────────────
 // Stops pointer events so tapping the link doesn't start the long-press
 function TypingStat() {
@@ -322,6 +340,7 @@ function GamerCard({ onOpen }: { onOpen: () => void }) {
       <div>
         <h3 className="font-semibold text-tx-primary mb-1">{interest.title}</h3>
         <p className="text-sm text-tx-secondary leading-relaxed">{interest.description}</p>
+        <SteamLine />
         <TypingStat />
         <p className="text-xs text-tx-muted mt-2 opacity-70">
           {progress > 0 ? '🧙 Summoning…' : 'Hold to summon the Ring Runner…'}
@@ -401,6 +420,15 @@ export default function AboutMe() {
           transition={{ duration: 0.6 }}
         >
           <MusicCard id="listening" />
+        </motion.div>
+        <motion.div
+          className="mt-6"
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-80px 0px' }}
+          transition={{ duration: 0.6 }}
+        >
+          <GamingCard id="gaming" />
         </motion.div>
         <p className="mt-10 text-center">
           <Link to="/uses" className="text-sm font-medium text-tx-secondary hover:text-tx-accent transition-colors">

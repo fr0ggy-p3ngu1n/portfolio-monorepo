@@ -12,6 +12,7 @@ import statusRoutes      from './routes/status';
 import activityRoutes    from './routes/activity';
 import nowRoutes         from './routes/now';
 import musicRoutes       from './routes/music';
+import gamingRoutes      from './routes/gaming';
 
 export type Bindings = {
   DB: D1Database;
@@ -28,6 +29,10 @@ export type Bindings = {
   OG_LIMIT: RateLimit;
   ACTIVITY_LIMIT: RateLimit;
   MUSIC_LIMIT: RateLimit;
+  GAMING_LIMIT: RateLimit;
+  // Steam (routes/gaming.ts): API key secret + SteamID64 var
+  STEAM_API_KEY?: string;
+  STEAM_ID?: string;
   // Last.fm (routes/music.ts): API key secret + username var
   LASTFM_API_KEY?: string;
   LASTFM_USER?: string;
@@ -58,5 +63,6 @@ app.route('/api/status',      statusRoutes);
 app.route('/api/activity',    activityRoutes);
 app.route('/api/now',         nowRoutes);
 app.route('/api/music',       musicRoutes);
+app.route('/api/gaming',      gamingRoutes);
 
 export default app;

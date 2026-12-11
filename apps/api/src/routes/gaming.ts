@@ -1,0 +1,208 @@
+import { Hono } from 'hono';
+import type { GamingStats, SteamAchievement, SteamGame, SteamProgress } from '@portfolio/shared';
+import type { Bindings } from '../index';
+
+// Matthew's gaming for the homepage and Playground cards: Steam through its
+// official Web API (STEAM_API_KEY secret, STEAM_ID var), plus links to Steam,
+// Exophase and PSNProfiles and the PSNProfiles signature card for
+// PlayStation (Exophase and PSNProfiles have no public API and sit behind a
+// bot check, so they're linked, not read).
+//
+// Steam limits are per key, so this can run on the Worker. Each part is
+// cached at the edge (x-stored-at checked in code, like routes/music.ts):
+//   now playing + recent two weeks    90 s
+//   library, level, top games          6 h
+//   achievements in recent games       6 h
+//   cover art per game                 7 days
+
+const BROWSER_TTL_SECONDS = 60;
+const ERROR_TTL_SECONDS = 120;
+const STEAM = 'https://api.steampowered.com';
+const ART_HOST = /^https:\/\/shared(?:\.akamai|\.fastly|\.cloudflare)?\.steamstatic\.com\/store_item_assets\/steam\/apps\/\d+\//;
+// Achievement icons: the schema still reports the old steamcdn-a address,
+// which 404s for newer games; the community_assets path works for all of them
+const ICON_PATH = /^https:\/\/[\w.-]+\/steamcommunity\/public\/images\/apps\/(\d+)\/([0-9a-f]{40})\.jpg$/;
+const iconUrl = (raw: string) => {
+  const m = raw.match(ICON_PATH);
+  return m ? `https://shared.akamai.steamstatic.com/community_assets/images/apps/${m[1]}/${m[2]}.jpg` : null;
+};
+
+const text = (v: unknown, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+const hours = (minutes: unknown) => Math.round((num(minutes) / 60) * 10) / 10;
+const iso = (seconds: unknown) => (num(seconds) > 0 ? new Date(num(seconds) * 1000).toISOString() : null);
+
+type OwnedGame = { appid?: number; name?: string; playtime_forever?: number; playtime_2weeks?: number; rtime_last_played?: number };
+
+const app = new Hono<{ Bindings: Bindings }>();
+
+app.get('/', async (c) => {
+  const ip = c.req.header('CF-Connecting-IP') ?? 'unknown';
+  const { success } = await c.env.GAMING_LIMIT.limit({ key: ip });
+  if (!success) return c.json({ error: 'Slow down' }, 429);
+
+  const key = c.env.STEAM_API_KEY;
+  const steamId = c.env.STEAM_ID;
+  if (!key || !steamId || !/^\d{17}$/.test(steamId)) return c.json({ error: 'Gaming is not configured' }, 503);
+
+  const cache = caches.default;
+  const origin = new URL(c.req.url).origin;
+  const errorKey = new Request(`${origin}/api/gaming/_cache/error`, { method: 'GET' });
+  const lastError = await cache.match(errorKey);
+  if (lastError && Date.now() - Number(lastError.headers.get('x-stored-at')) < ERROR_TTL_SECONDS * 1000) {
+    return c.json({ error: 'Gaming stats are unavailable right now' }, 502, { 'Cache-Control': `public, max-age=${ERROR_TTL_SECONDS}` });
+  }
+
+  async function section<T>(name: string, ttlSeconds: number, build: () => Promise<T>): Promise<T> {
+    const cacheKey = new Request(`${origin}/api/gaming/_cache/${name}`, { method: 'GET' });
+    const hit = await cache.match(cacheKey);
+    const storedAt = Number(hit?.headers.get('x-stored-at'));
+    if (hit && storedAt && Date.now() - storedAt < ttlSeconds * 1000) return hit.json() as Promise<T>;
+    const value = await build();
+    c.executionCtx.waitUntil(cache.put(cacheKey, new Response(JSON.stringify(value), {
+      headers: { 'content-type': 'application/json', 'x-stored-at': String(Date.now()), 'cache-control': `public, max-age=${ttlSeconds}` },
+    })));
+    return value;
+  }
+
+  const steam = async <T>(path: string, params: Record<string, string> = {}): Promise<T> => {
+    const qs = new URLSearchParams({ key, ...params });
+    const res = await fetch(`${STEAM}${path}?${qs}`, { headers: { 'User-Agent': 'matthewsullivan.dev' } });
+    if (!res.ok) throw new Error(`Steam ${path}: ${res.status}`);
+    return res.json() as Promise<T>;
+  };
+
+  // Header art: the classic address works for most games; newer releases use
+  // per-version paths, which the store API reports. Cached a week per game.
+  const artFor = (appid: number) =>
+    section(`art-${appid}`, 7 * 86400, async () => {
+      const plain = `https://shared.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`;
+      const head = await fetch(plain, { method: 'HEAD' }).catch(() => null);
+      if (head?.ok) return plain;
+      const r = await fetch(`https://store.steampowered.com/api/appdetails?appids=${appid}&filters=basic`).catch(() => null);
+      const j = (await r?.json().catch(() => null)) as Record<string, { success?: boolean; data?: { header_image?: string } }> | null;
+      const url = text(j?.[appid]?.data?.header_image, 500);
+      return ART_HOST.test(url) ? url : null;
+    }).catch(() => null);
+
+  const toGame = async (g: OwnedGame): Promise<SteamGame> => {
+    const appid = num(g.appid);
+    return {
+      appid,
+      name: text(g.name),
+      image: await artFor(appid),
+      url: `https://store.steampowered.com/app/${appid}/`,
+      hours: hours(g.playtime_forever),
+      ...(g.playtime_2weeks ? { hours2w: hours(g.playtime_2weeks) } : {}),
+      lastPlayed: iso(g.rtime_last_played),
+    };
+  };
+
+  try {
+    const [live, library] = await Promise.all([
+      section('live', 90, async () => {
+        const [summary, recent] = await Promise.all([
+          steam<{ response?: { players?: { personaname?: string; profileurl?: string; timecreated?: number; gameid?: string; gameextrainfo?: string }[] } }>(
+            '/ISteamUser/GetPlayerSummaries/v2/', { steamids: steamId }),
+          steam<{ response?: { games?: OwnedGame[] } }>('/IPlayerService/GetRecentlyPlayedGames/v1/', { steamid: steamId, count: '6' }),
+        ]);
+        const p = summary.response?.players?.[0] ?? {};
+        const nowId = Number(p.gameid);
+        return {
+          name: text(p.personaname) || 'fr0ggy_p3ngu1n',
+          profileUrl: /^https:\/\/steamcommunity\.com\//.test(text(p.profileurl, 300)) ? text(p.profileurl, 300) : `https://steamcommunity.com/profiles/${steamId}/`,
+          since: iso(p.timecreated),
+          nowPlaying: nowId && p.gameextrainfo ? await toGame({ appid: nowId, name: p.gameextrainfo }) : null,
+          recent: await Promise.all((recent.response?.games ?? []).filter((g) => g.appid && g.name).slice(0, 6).map(toGame)),
+        };
+      }),
+      section('library', 6 * 3600, async () => {
+        const [owned, level] = await Promise.all([
+          steam<{ response?: { game_count?: number; games?: OwnedGame[] } }>('/IPlayerService/GetOwnedGames/v1/', {
+            steamid: steamId, include_appinfo: '1', include_played_free_games: '1',
+          }),
+          steam<{ response?: { player_level?: number } }>('/IPlayerService/GetSteamLevel/v1/', { steamid: steamId }).catch(() => null),
+        ]);
+        const games = (owned.response?.games ?? []).filter((g) => g.appid && g.name);
+        const byHours = [...games].sort((a, b) => num(b.playtime_forever) - num(a.playtime_forever));
+        const last = games.reduce<OwnedGame | null>((best, g) => (num(g.rtime_last_played) > num(best?.rtime_last_played) ? g : best), null);
+        return {
+          gamesOwned: num(owned.response?.game_count) || games.length,
+          totalHours: Math.round(games.reduce((s, g) => s + num(g.playtime_forever), 0) / 60),
+          level: level?.response?.player_level ?? null,
+          top: await Promise.all(byHours.slice(0, 8).map(toGame)),
+          lastPlayed: last ? await toGame(last) : null,
+        };
+      }),
+    ]);
+
+    // Achievements in the recently played games: latest unlocks + progress
+    const achievements = await section('achievements-v2', 6 * 3600, async () => {
+      const games = live.recent.slice(0, 5);
+      const perGame = await Promise.all(games.map(async (g) => {
+        const [mine, schema] = await Promise.all([
+          steam<{ playerstats?: { achievements?: { apiname?: string; achieved?: number; unlocktime?: number; name?: string; description?: string }[] } }>(
+            '/ISteamUserStats/GetPlayerAchievements/v1/', { steamid: steamId, appid: String(g.appid), l: 'english' }).catch(() => null),
+          steam<{ game?: { availableGameStats?: { achievements?: { name?: string; displayName?: string; description?: string; icon?: string }[] } } }>(
+            '/ISteamUserStats/GetSchemaForGame/v2/', { appid: String(g.appid), l: 'english' }).catch(() => null),
+        ]);
+        const list = mine?.playerstats?.achievements ?? [];
+        if (!list.length) return null;
+        const icons = new Map((schema?.game?.availableGameStats?.achievements ?? []).map((a) => [a.name, a]));
+        const unlocked = list.filter((a) => a.achieved && num(a.unlocktime) > 0).map((a): SteamAchievement => {
+          const s = icons.get(a.apiname);
+          const icon = iconUrl(text(s?.icon, 500));
+          return {
+            game: g.name,
+            appid: g.appid,
+            name: text(a.name || s?.displayName, 120),
+            description: text(a.description || s?.description, 200),
+            icon,
+            unlockedAt: iso(a.unlocktime)!,
+          };
+        });
+        const progress: SteamProgress = { appid: g.appid, game: g.name, achieved: list.filter((a) => a.achieved).length, total: list.length };
+        return { unlocked, progress };
+      }));
+      const ok = perGame.filter((x): x is NonNullable<typeof x> => !!x);
+      return {
+        latest: ok.flatMap((x) => x.unlocked).sort((a, b) => b.unlockedAt.localeCompare(a.unlockedAt)).slice(0, 6),
+        progress: ok.map((x) => x.progress),
+      };
+    }).catch(() => ({ latest: [] as SteamAchievement[], progress: [] as SteamProgress[] }));
+
+    const stats: GamingStats = {
+      steam: {
+        profileUrl: live.profileUrl,
+        name: live.name,
+        level: library.level,
+        since: live.since,
+        nowPlaying: live.nowPlaying,
+        lastPlayed: library.lastPlayed,
+        recent: live.recent,
+        top: library.top,
+        gamesOwned: library.gamesOwned,
+        totalHours: library.totalHours,
+        achievements: achievements.latest,
+        progress: achievements.progress,
+      },
+      links: [
+        { label: 'Steam', url: live.profileUrl },
+        { label: 'Exophase', url: 'https://www.exophase.com/user/fr0ggy_p3ngu1n/' },
+        { label: 'PSNProfiles', url: 'https://psnprofiles.com/fr0ggy_p3ngu1n' },
+      ],
+      playstation: {
+        cardImage: 'https://card.psnprofiles.com/1/fr0ggy_p3ngu1n.png',
+        profileUrl: 'https://psnprofiles.com/fr0ggy_p3ngu1n',
+      },
+      fetchedAt: new Date().toISOString(),
+    };
+    return c.json(stats, 200, { 'Cache-Control': `public, max-age=${BROWSER_TTL_SECONDS}` });
+  } catch (err) {
+    console.error('gaming:', err instanceof Error ? err.message : err);
+    c.executionCtx.waitUntil(cache.put(errorKey, new Response('1', { headers: { 'x-stored-at': String(Date.now()), 'cache-control': `public, max-age=${ERROR_TTL_SECONDS}` } })));
+    return c.json({ error: 'Gaming stats are unavailable right now' }, 502, { 'Cache-Control': `public, max-age=${ERROR_TTL_SECONDS}` });
+  }
+});
+
+export default app;
