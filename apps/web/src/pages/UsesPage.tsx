@@ -12,9 +12,9 @@ const GROUPS: Group[] = [
     title: 'Desk',
     items: [
       { name: 'MacBook Air 13-inch (M4, 2025)', note: '10-core M4, 16 GB of memory, 512 GB of storage. Everything on this site was built on it.' },
-      { name: 'Keyboard', note: 'Fill in: the board behind those Monkeytype scores (switches, keycaps)', todo: true },
+      { name: 'ASUS ROG Azoth', note: 'White 75% wireless keyboard with ROG NX Snow linear switches and PBT keycaps. The board behind my Monkeytype scores.', href: 'https://rog.asus.com/us/keyboards/keyboards/compact/rog-azoth-model/' },
       { name: 'Logitech G502 Lightspeed', note: 'Wireless gaming mouse, in white', href: 'https://www.logitechg.com/en-us/shop/p/g502-lightspeed-wireless-gaming-mouse.910-005565' },
-      { name: 'External display', note: 'Fill in, or delete this row if you work on the built-in screen', todo: true },
+      { name: 'ASUS TUF Gaming VG27BQ', note: '27-inch 1440p monitor at 165 Hz', href: 'https://www.asus.com/us/displays-desktops/monitors/tuf-gaming/tuf-gaming-vg27bq/' },
       { name: 'Sennheiser HD 600', note: 'Headphones', href: 'https://us.sennheiser-hearing.com/products/hd-600' },
     ],
   },
