@@ -51,7 +51,11 @@ portfolio/
 │   │       │   ├── playground/    # CardMaker, LedPanel, ActivityGrid, TypingCard
 │   │       │   ├── music/         # MusicCard (Playground + homepage), ArtTile
 │   │       │   ├── gaming/        # GamingCard (Playground + homepage)
+│   │       │   ├── ui/            # Button, Card, FadeIn, Input
 │   │       │   ├── ReleaseBadge.tsx # Latest GitHub release pill
+│   │       │   ├── ReadingTools.tsx # Reading ruler, OpenDyslexic, read aloud panel
+│   │       │   ├── Icon.tsx       # Inline line icons (no emoji in the UI)
+│   │       │   ├── OneRing.tsx    # Konami-code easter egg overlay
 │   │       │   ├── Portrait.tsx   # Hero headshot in the brand ring (Goose on click)
 │   │       │   ├── EasterEggs.tsx # All global easter egg listeners
 │   │       │   ├── RingRunner.tsx # Hidden LOTR canvas game
@@ -60,10 +64,10 @@ portfolio/
 │   │       │   ├── BackToTop.tsx
 │   │       │   ├── GyroPermission.tsx
 │   │       │   └── ScrollProgress.tsx
-│   │       ├── context/           # ThemeContext, AuthContext
+│   │       ├── context/           # ThemeContext, AuthContext, ReadingToolsContext
 │   │       ├── hooks/             # useTilt (3-D card effect, gyroscope on mobile)
 │   │       ├── lib/               # api.ts, content.ts, contentIndex.ts, music.ts, gaming.ts, typing.ts, releases.ts,
-│   │       │                      # prerendered.ts, nowMonth.ts, smoothScroll.ts, gameAudio.ts, token.ts
+│   │       │                      # readAloud.ts, prerendered.ts, nowMonth.ts, smoothScroll.ts, gameAudio.ts, token.ts
 │   │       ├── pages/             # Home, PlaygroundPage, NotesIndexPage, NotePage, ProjectPage, UsesPage, ResumePage,
 │   │       │                      # admin/Dashboard (+ NowSection, LeaderboardSection, AnalyticsSection), admin/Login, admin/ProjectForm
 │   │       └── router/            # index.tsx (routes), lazyPages.ts (content pages, preloaded on direct visits)
@@ -91,7 +95,7 @@ portfolio/
 - **Project case studies (`/projects/:slug`)** — Markdown in `src/content/projects/`. Project cards and the project modal link to them (matched by slugified title, so cards don't load any Markdown)
 - **Notes (`/notes`, `/notes/:slug`)** — write-ups in `src/content/notes/` (`YYYY-MM-DD-slug.md`), with reading time and related notes
 - **Resume page (`/resume`)** — the resume as HTML with a Download PDF button; the header's Resume button opens it. Body synced from the PDF's source with `pnpm --filter web sync-resume`, which strips phone numbers and emails
-- **Uses (`/uses`)** — hardware, software and services. Items marked `todo` show with a dashed outline in dev and are left out of production builds
+- **Uses (`/uses`)** — hardware, software and services, linked from the About section and the footer. Items marked `todo` show with a dashed outline in dev and are left out of production builds
 - **Latest release badges** — case studies and project cards for repos with releases (Sprout, ClearPath) show the latest GitHub release, fetched from the browser (`lib/releases.ts`; GitHub's unauthenticated limit is per IP)
 - **Playground page (`/playground`)** — the homepage shows a teaser card; the page itself has live demos:
   - *Link-preview card maker*: type a title and the Worker renders a 1200×630 card with satori + resvg, showing the round trip and edge-cache hit/miss
@@ -124,7 +128,18 @@ portfolio/
 ### Backend API
 - JWT-protected admin CRUD for projects, contact submissions and leaderboard scores
 - Contact form with Zod validation (length-capped), Resend email delivery, and D1 persistence
-- Per-IP rate limits on every public write or render route (Workers Rate Limiting bindings in `wrangler.toml`)
+- Per-IP rate limits on every public write or render route (Workers Rate Limiting bindings in `wrangler.toml`):
+
+  | Binding | Namespace | Limit | Route |
+  |---|---|---|---|
+  | `CONTACT_LIMIT` | 2001 | 3/min | `POST /api/contact` |
+  | `LEADERBOARD_LIMIT` | 2002 | 5/min | `POST /api/leaderboard` |
+  | `STATUS_LIMIT` | 2004 | 30/min | `GET /api/status` |
+  | `OG_LIMIT` | 2005 | 10/min | new `GET /api/og/card` renders |
+  | `ACTIVITY_LIMIT` | 2006 | 30/min | `GET /api/activity` |
+  | `MUSIC_LIMIT` | 2008 | 30/min | `GET /api/music` |
+  | `GAMING_LIMIT` | 2009 | 30/min | `GET /api/gaming` |
+
 - Live status endpoint, playground card renderer, GitHub activity and Last.fm listening (see API Routes)
 - Resume served from Cloudflare R2; updatable via admin panel without redeployment
 - Site analytics for the admin dashboard, read from Cloudflare Web Analytics through the GraphQL API
@@ -373,7 +388,7 @@ The resume PDF lives in a Cloudflare R2 bucket (`portfolio-assets`). `GET /api/r
 The MS signal mark, colours, type, and every rendered asset live in `brand/` (with HTML templates to re-render them). The public guide is at [matthewsullivan.dev/brand](https://matthewsullivan.dev/brand/).
 
 ### Performance
-- **Code splitting** — Admin routes (`Login`, `Dashboard`, `ProjectForm`, `AdminLayout`) and the content pages (Notes, case studies, Uses, Resume) are `React.lazy()` + `Suspense`, so homepage visitors never download them. Vite `manualChunks` splits React/Router and Framer Motion into separately cached vendor chunks. As of December 2026 the main app chunk is 408 KB (124 KB gzip), vendor-react 101 KB (34 KB gzip), vendor-motion 129 KB (43 KB gzip), and the content chunk 75 KB (26 KB gzip, content pages only).
-- **HTTP caching** — `GET /api/projects`: 5 min `public` cache. `GET /api/leaderboard`: 60 s `public` cache. `GET /api/resume`: `no-cache` + ETag (revalidated every time). `GET /api/now`: 60 s `public` cache. `GET /api/og/card`: cached at the edge per input for a day. `GET /api/activity`: 5 min at the edge. `GET /api/music`: sections cached 90 s to 24 h at the edge, 60 s in browsers.
+- **Code splitting** — Admin routes (`Login`, `Dashboard`, `ProjectForm`, `AdminLayout`) and the content pages (Notes, case studies, Uses, Resume) are `React.lazy()` + `Suspense`, so homepage visitors never download them. Vite `manualChunks` splits React/Router and Framer Motion into separately cached vendor chunks. As of December 2026 the main app chunk is 415 KB (125 KB gzip), vendor-react 100 KB (34 KB gzip), vendor-motion 128 KB (42 KB gzip), and the content chunk 75 KB (25 KB gzip, content pages only).
+- **HTTP caching** — `GET /api/projects`: 5 min `public` cache. `GET /api/leaderboard`: 60 s `public` cache. `GET /api/resume`: `no-cache` + ETag (revalidated every time). `GET /api/now`: 60 s `public` cache. `GET /api/og/card`: cached at the edge per input for a day. `GET /api/activity`: 5 min at the edge. `GET /api/music` and `GET /api/gaming`: sections cached 90 s to 7 days at the edge, 60 s in browsers.
 - **Image lazy loading** — off-screen images (`loading="lazy" decoding="async"`) defer fetching until near the viewport.
 - **React rendering** — `ProjectCard` and `SkillCard` are wrapped in `memo()` to skip re-renders from unrelated state changes (theme toggle, nav intersection, etc.).
