@@ -32,15 +32,16 @@ portfolio/
 ├── brand/                 # Logo, favicons, banners, link-preview cards, templates (see brand/README.md)
 ├── apps/
 │   ├── web/               # React SPA (Cloudflare Pages)
-│   │   ├── scripts/prerender.mjs  # Build-time render of the homepage (runs after vite build)
+│   │   ├── scripts/prerender.mjs  # Build-time render of the homepage and /playground (runs after vite build)
 │   │   ├── scripts/activity.mjs   # Fallback snapshot of the activity card → public/activity.json (CI only)
 │   │   ├── wasm/                  # leds.c (LED "firmware") + build.sh → public/leds.wasm
 │   │   ├── public/                # Favicons, fonts, og-image.png, portrait/, leds.wasm, _headers, _redirects, /brand page
 │   │   └── src/
 │   │       ├── entry-server.tsx   # Server entry used by the prerender
 │   │       ├── components/
-│   │       │   ├── layout/        # Header, Footer
-│   │       │   ├── sections/      # Hero, LiveStatus, Skills, Experience, Projects, Playground, Education, AboutMe, Contact
+│   │       │   ├── layout/        # Header, Footer, PageTransition, BackHome
+│   │       │   ├── sections/      # Homepage: Hero, Experience, Projects, Skills, PlaygroundTeaser, AboutMe, Contact
+│   │       │   │                  # /playground: Playground, LiveStatus
 │   │       │   ├── playground/    # CardMaker, LedPanel, ActivityGrid
 │   │       │   ├── Portrait.tsx   # Hero headshot in the brand ring (Goose on click)
 │   │       │   ├── EasterEggs.tsx # All global easter egg listeners
@@ -52,14 +53,14 @@ portfolio/
 │   │       │   └── ScrollProgress.tsx
 │   │       ├── context/           # ThemeContext, AuthContext
 │   │       ├── hooks/             # useTilt (3-D card effect, gyroscope on mobile)
-│   │       ├── lib/               # api.ts, prerendered.ts, smoothScroll.ts, gameAudio.ts, token.ts
-│   │       ├── pages/             # Home, admin/Dashboard, admin/Login, admin/ProjectForm
+│   │       ├── lib/               # api.ts, prerendered.ts, nowMonth.ts, smoothScroll.ts, gameAudio.ts, token.ts
+│   │       ├── pages/             # Home, PlaygroundPage, admin/Dashboard (+ NowSection, AnalyticsSection), admin/Login, admin/ProjectForm
 │   │       └── router/
 │   └── api/               # Hono REST API (Cloudflare Workers)
 │       └── src/
 │           ├── middleware/        # CORS, adminAuth (JWT guard)
-│           └── routes/            # auth, projects, contact, resume, og, leaderboard, analytics, status, activity
-│       └── migrations/            # D1 schema migrations (0001–0005)
+│           └── routes/            # auth, projects, contact, resume, og, leaderboard, analytics, status, activity, now
+│       └── migrations/            # D1 schema migrations (0001–0006)
 └── packages/
     └── shared/            # Zod schemas + TypeScript types (consumed by both apps)
 ```
@@ -70,25 +71,29 @@ portfolio/
 
 ### Frontend
 - **Liquid glass UI** — all cards use layered `backdrop-filter` glass effects, in the pink→violet brand palette (see `brand/`)
-- **Pre-rendered homepage** — `scripts/prerender.mjs` renders the page to static HTML at build time with the projects inlined, so crawlers and link previews get real content and the project cards don't flash a skeleton
-- **"Now" card** — what I'm working on, next to the hero (`NOW` in `Hero.tsx`)
+- **Pre-rendered pages** — `scripts/prerender.mjs` renders the homepage to static HTML at build time with the projects and Now card inlined, so crawlers and link previews get real content and the project cards don't flash a skeleton. `/playground` is pre-rendered too, to `dist/playground.html` (Pages serves it at `/playground`) with its own title, description and canonical URL
+- **"Now" card** — what I'm working on, next to the hero. Edited in the admin dashboard and stored in D1 (`Setting` key `now`); baked in at build and refetched on load, so edits show without a deploy. The "Updated" month comes from the save date
+- **Hero** — a short bio with three stat tiles, and Download resume / Get in touch / LinkedIn buttons. The portrait is smaller on phones to keep the hero short
 - **Hero portrait** — headshot inside the MS logo's ring; on load a signal trace with the logo's "M" draws around it, the ring always orbits and glows, hover lifts it, it tilts toward the cursor, and clicking swaps in Goose (`Portrait.tsx`)
-- **"This site, right now" card** — live numbers above Skills: the Cloudflare edge that answered, the browser's round trip (with Ping again), a timed D1 query, Worker time, the deployed commits, and the latest GitHub Actions runs (`LiveStatus.tsx` + `GET /api/status`)
-- **Playground** — three live demos after Projects:
+- **"This site, right now" card** — on the Playground page, live numbers: the Cloudflare edge that answered, the browser's round trip (with Ping again), a timed D1 query, Worker time, the deployed commits, and the latest GitHub Actions runs (`LiveStatus.tsx` + `GET /api/status`)
+- **Playground page (`/playground`)** — the homepage shows a teaser card; the page itself has three live demos:
   - *Link-preview card maker*: type a title and the Worker renders a 1200×630 card with satori + resvg, showing the round trip and edge-cache hit/miss
   - *Firmware in your browser*: a 32×8 LED matrix driven by C written like microcontroller code (no libc, no malloc, fixed timestep), compiled to a 2.7 KB WebAssembly module; four patterns, click LEDs to draw Game of Life cells
   - *Shipping activity*: the GitHub contribution calendar and the latest commits across every public repo committed to in the last year (at most two per repo; private repos left out), live from `/api/activity` so it updates without a deploy by the deploy workflow
+- **Experience timeline** — one dot per company on a scroll-filled line. The current role starts open; older roles fold to one line and open on click (collapsed with a `grid-template-rows` transition, so the text stays in the page for crawlers). The browser remembers which roles you opened (`localStorage`, `experience-open-roles-v1`). Education sits at the end as a compact card
+- **Compact skills** — one card per category with its chips; "More" opens the paragraph
+- **Phone swipe row** — on phones, project cards scroll sideways with the next card peeking in
+- **Page transitions** — pages fade and lift in when you navigate between them (`PageTransition`); the first page of a visit renders as-is so pre-rendered content is never hidden. Pages other than the homepage have Back to home buttons at the top and bottom
 - **Try it live** — project cards can link straight to a project's interactive demo (`demoUrl` / `demoLabel`, editable in the admin)
 - **Reading tools** — from ClearPath: a reading ruler, a dyslexia-friendly font (self-hosted OpenDyslexic, content only), and read-aloud of the section in view with word highlighting via the CSS Custom Highlight API; settings persist (header book icon, mobile menu, ⌘K; `components/ReadingTools.tsx`, `lib/readAloud.ts`). Speech is queued one phrase at a time; in Firefox (macOS) `speechSynthesis.cancel()` jams the engine until reload, so Stop there lets the current short phrase finish while the highlight follows it. Add `?debug-speech` to the URL to log every speech step to the console
 - **Goose** — hover or tap the Cat Dad card for photos of my cat
 - **Dark / light mode** — CSS custom-property token system; preference stored in `localStorage`
 - **3-D tilt cards** — mouse-tracking perspective transform on desktop; gyroscope tilt on mobile (iOS permission flow included)
 - **Smooth custom scroll** — eased `requestAnimationFrame` scroll for all nav links and the Back to Top button (easeInOutCubic, 500–900 ms adaptive duration)
-- **Command palette** — ⌘K / Ctrl+K opens a full-screen searchable palette with nav links, resume download, and social links
+- **Command palette** — ⌘K / Ctrl+K opens a full-screen searchable palette with nav links (including the Playground page), resume download, and social links
 - **Scroll progress bar** — accent-coloured indicator at the top of the viewport
 - **Typewriter hero** — cycling role titles with typing / pausing / deleting state machine
 - **Animated dot-grid background** — subtle drifting dot pattern in the hero
-- **Parallax hero** — content translates upward on scroll using `useTransform`
 - **Responsive hamburger menu** — animated with height + opacity transition; haptic feedback on supported devices
 - **Back to Top button** — appears when you scroll back up (or reach the bottom) after 600 px; haptic on tap
 - **prefers-reduced-motion** — all CSS animations and Framer Motion respect the system preference
@@ -108,7 +113,8 @@ portfolio/
 - Single-password login → 24-hour JWT stored in `localStorage`
 - Manage projects (create, edit, delete), including the optional "Try it live" demo link
 - View and mark contact submissions as read
-- Upload a new resume PDF directly to R2
+- Edit the homepage Now card: add, remove, reorder and preview up to 6 lines
+- Upload a new resume PDF directly to R2, and see when the live one was uploaded, its size and its filename
 - See page views and top pages from Cloudflare Web Analytics
 
 ---
@@ -172,6 +178,8 @@ pnpm dev
 - Frontend: `http://localhost:5173`
 - API: `http://localhost:8787`
 
+To preview the site against the live API instead (real projects and Now card, read-only), run just the web app with `VITE_API_URL=https://api.matthewsullivan.dev pnpm --filter web exec vite`. The API allows `localhost:5173` in CORS.
+
 ---
 
 ## API Routes
@@ -189,8 +197,11 @@ pnpm dev
 | POST | `/api/contact` | — | Submit contact form (3/min per IP) |
 | GET | `/api/contact` | JWT | List submissions |
 | PUT | `/api/contact/:id/read` | JWT | Mark as read |
-| GET | `/api/resume` | — | Stream resume PDF from R2 |
+| GET | `/api/resume` | — | Stream resume PDF from R2 (`no-cache` + ETag, 304 when unchanged) |
+| GET | `/api/resume/info` | JWT | Upload time, size and filename of the live resume |
 | PUT | `/api/resume` | JWT | Replace resume PDF in R2 |
+| GET | `/api/now` | — | The homepage Now card (60 s cache) |
+| PUT | `/api/now` | JWT | Save the Now card (zod-validated: http(s) links only, 1–6 lines) |
 | GET | `/api/og` | — | Dynamic 1200×630 card (PNG), a demo of satori + resvg on Workers |
 | GET | `/api/og/card` | — | Playground card from `?title=&subtitle=&theme=`; edge-cached per input, `X-Cache: HIT/MISS`, new renders 10/min per IP |
 | GET | `/api/status` | — | Live numbers for the homepage card: colo, D1 timing, Worker time, deployed commit (30/min per IP) |
@@ -300,13 +311,13 @@ Freestanding C (`-nostdlib -ffreestanding`, one 64 KB memory page, 8 KB stack): 
 `public/_headers` sets a strict CSP. Additions for the live demos: `script-src 'wasm-unsafe-eval'` (required to instantiate WebAssembly) and `connect-src https://api.github.com` (CI runs on the live card). Its `upgrade-insecure-requests` directive breaks local testing over `http://localhost` with `wrangler pages dev`; use `pnpm dev` (Vite ignores `_headers`).
 
 ### Resume Storage
-The resume PDF lives in a Cloudflare R2 bucket (`portfolio-assets`). `GET /api/resume` streams it publicly with a 7-day `Cache-Control`; `PUT /api/resume` is JWT-protected and accepts a multipart form upload. Updating the resume requires no redeployment.
+The resume PDF lives in a Cloudflare R2 bucket (`portfolio-assets`). `GET /api/resume` streams it publicly with `Cache-Control: no-cache` and an ETag, so browsers revalidate on every download (a cheap 304 when unchanged) and always get the newest upload; `PUT /api/resume` is JWT-protected and accepts a multipart form upload. Updating the resume requires no redeployment.
 
 ### Brand
 The MS signal mark, colours, type, and every rendered asset live in `brand/` (with HTML templates to re-render them). The public guide is at [matthewsullivan.dev/brand](https://matthewsullivan.dev/brand/).
 
 ### Performance
 - **Code splitting** — Admin routes (`Login`, `Dashboard`, `ProjectForm`, `AdminLayout`) are `React.lazy()` + `Suspense`. Non-admin visitors never download that code. Vite `manualChunks` splits React/Router and Framer Motion into separately cached vendor chunks; the main app chunk went from 472 KB → 132 KB (gzip: 146 KB → 37 KB).
-- **HTTP caching** — `GET /api/projects`: 5 min `public` cache. `GET /api/leaderboard`: 60 s `public` cache. `GET /api/resume`: 7-day `public` cache. `GET /api/og/card`: cached at the edge per input for a day.
+- **HTTP caching** — `GET /api/projects`: 5 min `public` cache. `GET /api/leaderboard`: 60 s `public` cache. `GET /api/resume`: `no-cache` + ETag (revalidated every time). `GET /api/now`: 60 s `public` cache. `GET /api/og/card`: cached at the edge per input for a day.
 - **Image lazy loading** — off-screen images (`loading="lazy" decoding="async"`) defer fetching until near the viewport.
 - **React rendering** — `ProjectCard` and `SkillCard` are wrapped in `memo()` to skip re-renders from unrelated state changes (theme toggle, nav intersection, etc.).
