@@ -3,6 +3,17 @@ import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import type { Project, ContactSubmission } from '@portfolio/shared';
 import AnalyticsSection from './AnalyticsSection';
+import NowSection from './NowSection';
+
+type ResumeInfo = { exists: boolean; uploaded?: string; size?: number; filename?: string | null };
+
+function describeResume(info: ResumeInfo) {
+  if (!info.exists || !info.uploaded) return 'No resume uploaded yet.';
+  const when = new Date(info.uploaded).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+  const kb = info.size ? ` · ${Math.round(info.size / 1024)} KB` : '';
+  const name = info.filename ? ` · ${info.filename}` : '';
+  return `Live version uploaded ${when}${kb}${name}`;
+}
 
 const RESUME_URL = `${import.meta.env.VITE_API_URL ?? ''}/api/resume`;
 
@@ -15,6 +26,7 @@ export default function Dashboard() {
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [resumeStatus, setResumeStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
   const [resumeError, setResumeError] = useState('');
+  const [resumeInfo, setResumeInfo] = useState<ResumeInfo | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -27,10 +39,12 @@ export default function Dashboard() {
     Promise.allSettled([
       api.get<Project[]>('/api/projects/all'),
       api.get<ContactSubmission[]>('/api/contact'),
+      api.get<ResumeInfo>('/api/resume/info'),
     ])
-      .then(([p, c]) => {
+      .then(([p, c, r]) => {
         if (p.status === 'fulfilled') setProjects(p.value);
         if (c.status === 'fulfilled') setContacts(c.value);
+        if (r.status === 'fulfilled') setResumeInfo(r.value);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -88,7 +102,7 @@ export default function Dashboard() {
     try {
       const formData = new FormData();
       formData.append('resume', resumeFile);
-      await api.upload('/api/resume', formData);
+      setResumeInfo(await api.upload<ResumeInfo>('/api/resume', formData));
       setResumeStatus('success');
       setResumeFile(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -126,6 +140,8 @@ export default function Dashboard() {
 
       <AnalyticsSection />
 
+      <NowSection />
+
       {/* ── Resume ── */}
       <section>
         <h2 className="text-xl font-bold text-gray-900 mb-4">Resume</h2>
@@ -133,6 +149,7 @@ export default function Dashboard() {
           <p className="text-sm text-gray-600 mb-1">
             Upload a new PDF to instantly replace the resume download on the site.
           </p>
+          {resumeInfo && <p className="text-sm text-gray-900 font-medium mb-1">{describeResume(resumeInfo)}</p>}
           <a
             href={RESUME_URL}
             target="_blank"

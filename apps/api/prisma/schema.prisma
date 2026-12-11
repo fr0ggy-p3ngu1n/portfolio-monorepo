@@ -46,3 +46,11 @@ model LoginAttempt {
 
   @@index([ip, attemptedAt])
 }
+
+// Small site settings edited from the admin dashboard, as JSON values
+// (e.g. key "now" = the homepage Now card)
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @default(now())
+}

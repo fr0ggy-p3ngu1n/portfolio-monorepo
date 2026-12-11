@@ -1,6 +1,6 @@
 // Runs after `vite build`. Renders the homepage to static HTML and writes the
 // three HTML entry points Cloudflare Pages serves:
-//   dist/index.html        — "/" with the homepage pre-rendered and projects inlined
+//   dist/index.html        — "/" with the homepage pre-rendered, projects and the Now card inlined
 //   dist/admin/index.html  — empty app shell for /admin/* (see public/_redirects)
 //   dist/404.html          — empty app shell; Pages serves it with a 404 status
 import { build, loadEnv } from 'vite';
@@ -36,15 +36,26 @@ try {
   console.warn(`prerender: couldn't load projects from ${apiUrl} (${err.message}); rendering without them`);
 }
 
+// The Now card (edited in admin). Same deal: the page refetches it at runtime.
+let now = null;
+try {
+  const res = await fetch(`${apiUrl}/api/now`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  now = await res.json();
+} catch (err) {
+  console.warn(`prerender: couldn't load the Now card from ${apiUrl} (${err.message}); using the built-in fallback`);
+}
+
 const shell = await readFile(path.join(dist, 'index.html'), 'utf8');
 if (!shell.includes('<div id="root"></div>')) throw new Error('prerender: root div not found in dist/index.html');
 
-const appHtml = render(projects);
+const appHtml = render(projects, now);
 // Escape "<" so project text can't close the script tag early.
-const data = JSON.stringify(projects).replace(/</g, '\\u003c');
+const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
 const page = shell.replace(
   '<div id="root"></div>',
-  `<div id="root">${appHtml}</div>\n    <script type="application/json" id="prerendered-projects">${data}</script>`,
+  `<div id="root">${appHtml}</div>\n    <script type="application/json" id="prerendered-projects">${json(projects)}</script>` +
+    (now ? `\n    <script type="application/json" id="prerendered-now">${json(now)}</script>` : ''),
 );
 
 await writeFile(path.join(dist, 'index.html'), page);
@@ -53,4 +64,4 @@ await writeFile(path.join(dist, 'admin', 'index.html'), shell);
 await writeFile(path.join(dist, '404.html'), shell);
 await rm(serverOut, { recursive: true, force: true });
 
-console.log(`prerender: homepage rendered (${(appHtml.length / 1024).toFixed(0)} KB, ${projects.length} projects)`);
+console.log(`prerender: homepage rendered (${(appHtml.length / 1024).toFixed(0)} KB, ${projects.length} projects, Now card ${now ? 'from API' : 'fallback'})`);

@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { smoothScrollTo } from '../../lib/smoothScroll';
+import type { NowData, NowItem } from '@portfolio/shared';
 import Portrait from '../Portrait';
+import { api } from '../../lib/api';
+import { prerenderedNow } from '../../lib/prerendered';
+import { nowMonth } from '../../lib/nowMonth';
 
 const NAME_WORDS = ['Matthew', 'Sullivan'];
 
@@ -13,16 +17,22 @@ const ROLES = [
   'Embedded Systems Developer',
 ];
 
-// What's on the go right now. Update NOW_UPDATED whenever this changes.
-const NOW_UPDATED = 'Dec 2026';
-const NOW: { label: string; before?: string; link: { href: string; text: string }; after?: string }[] = [
+// What's on the go right now. Edited in the admin dashboard (GET/PUT /api/now)
+// and baked in at build time; this copy is only a fallback if both fail.
+const FALLBACK_NOW: NowData = { updatedAt: '2026-12-10T00:00:00.000Z', items: [
   { label: 'Leading',       before: 'the Pro Applications team at ', link: { href: 'https://www.ehma.ai/', text: 'EHMA.ai' } },
   { label: 'Shipping',      link: { href: 'https://sproutaac.org', text: 'Sprout AAC' }, after: ': v0.1.0 is out on macOS, and v0.2 (Open Board Format support) is in progress' },
   { label: 'Just launched', link: { href: 'https://theredactedrecords.com', text: 'Redacted Records' }, after: ', a booking site for a Phoenix mixing engineer' },
   { label: 'Polishing',     link: { href: 'https://clearpathext.com', text: 'ClearPath' }, after: ': an accessibility pass before it goes into the browser stores' },
-];
+] satisfies NowItem[] };
 
 function NowCard() {
+  const [now, setNow] = useState<NowData>(() => prerenderedNow() ?? FALLBACK_NOW);
+
+  useEffect(() => {
+    api.get<NowData>('/api/now').then(setNow).catch(() => {});
+  }, []);
+
   return (
     <motion.aside
       className="glass rounded-2xl p-6 w-full max-w-md lg:max-w-none"
@@ -39,11 +49,11 @@ function NowCard() {
           </span>
           Now
         </h2>
-        <span className="text-xs text-tx-muted">Updated {NOW_UPDATED}</span>
+        <span className="text-xs text-tx-muted">Updated {nowMonth(now.updatedAt)}</span>
       </div>
       <ul className="space-y-4">
-        {NOW.map((item) => (
-          <li key={item.label}>
+        {now.items.map((item, i) => (
+          <li key={`${i}-${item.label}`}>
             <p className="text-xs font-mono text-tx-accent/80 mb-0.5">{item.label}</p>
             <p className="text-sm text-tx-secondary leading-relaxed">
               {item.before}

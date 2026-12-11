@@ -7,15 +7,36 @@ const app = new Hono<{ Bindings: Bindings }>();
 // ─── Public: serve resume from R2 ────────────────────────────────────────────
 
 app.get('/', async (c) => {
+  // Browsers revalidate on every download (cheap: a 304 when unchanged), so a
+  // newly uploaded resume is what the next click gets. It used to be cached
+  // for 7 days, which kept serving the old PDF after an upload.
+  const ifNoneMatch = c.req.header('If-None-Match');
+  const head = await c.env.ASSETS.head('resume.pdf');
+  if (!head) return c.json({ error: 'Resume not found' }, 404);
+  const headers = {
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': 'attachment; filename="Matthew Sullivan - Resume.pdf"',
+    'Cache-Control': 'no-cache',
+    ETag: head.httpEtag,
+    'Last-Modified': head.uploaded.toUTCString(),
+  };
+  if (ifNoneMatch && ifNoneMatch === head.httpEtag) return new Response(null, { status: 304, headers });
+
   const obj = await c.env.ASSETS.get('resume.pdf');
   if (!obj) return c.json({ error: 'Resume not found' }, 404);
+  return new Response(obj.body as ReadableStream, { headers });
+});
 
-  return new Response(obj.body as ReadableStream, {
-    headers: {
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': 'attachment; filename="Matthew Sullivan - Resume.pdf"',
-      'Cache-Control': 'public, max-age=604800',  // 7 days; replaced via admin upload
-    },
+// ─── Admin: what's currently live ─────────────────────────────────────────────
+
+app.get('/info', adminAuth(), async (c) => {
+  const head = await c.env.ASSETS.head('resume.pdf');
+  if (!head) return c.json({ exists: false });
+  return c.json({
+    exists: true,
+    uploaded: head.uploaded.toISOString(),
+    size: head.size,
+    filename: head.customMetadata?.filename ?? null,
   });
 });
 
@@ -29,19 +50,21 @@ app.put('/', adminAuth(), async (c) => {
   if (file.type !== 'application/pdf') return c.json({ error: 'File must be a PDF' }, 400);
   if (file.size > 10 * 1024 * 1024) return c.json({ error: 'File too large (max 10 MB)' }, 400);
 
-  await c.env.ASSETS.put('resume.pdf', file.stream(), {
+  const head = await c.env.ASSETS.put('resume.pdf', file.stream(), {
     httpMetadata: { contentType: 'application/pdf' },
+    customMetadata: { filename: file.name.slice(0, 200) },
   });
 
-  // GET /api/resume is cached for 7 days (Cache-Control below) with no other
-  // invalidation path — without this, a freshly uploaded resume wouldn't
-  // actually be visible to anyone (including this same admin dashboard's
-  // "View current resume" link) until the old cache entry expired on its own.
-  const getUrl = new URL(c.req.url);
-  const cache = caches.default;
-  await cache.delete(new Request(getUrl, { method: 'GET' }));
+  // Clear any edge copy left over from when this was cached for 7 days
+  await caches.default.delete(new Request(new URL(c.req.url), { method: 'GET' }));
 
-  return c.json({ ok: true });
+  return c.json({
+    ok: true,
+    exists: true,
+    uploaded: head.uploaded.toISOString(),
+    size: head.size,
+    filename: head.customMetadata?.filename ?? null,
+  });
 });
 
 export default app;

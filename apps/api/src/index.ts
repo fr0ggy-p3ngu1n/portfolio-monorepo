@@ -10,6 +10,7 @@ import leaderboardRoutes from './routes/leaderboard';
 import analyticsRoutes   from './routes/analytics';
 import statusRoutes      from './routes/status';
 import activityRoutes    from './routes/activity';
+import nowRoutes         from './routes/now';
 
 export type Bindings = {
   DB: D1Database;
@@ -50,5 +51,6 @@ app.route('/api/leaderboard', leaderboardRoutes);
 app.route('/api/analytics',   analyticsRoutes);
 app.route('/api/status',      statusRoutes);
 app.route('/api/activity',    activityRoutes);
+app.route('/api/now',         nowRoutes);
 
 export default app;
