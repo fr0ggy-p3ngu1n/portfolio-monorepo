@@ -10,7 +10,7 @@ export default function NotePage({ slug: slugProp }: { slug?: string }) {
   const others = notes.filter((n) => n.slug !== note.slug).slice(0, 2);
 
   return (
-    <PageShell title={note.title}>
+    <PageShell title={note.title} back={{ to: '/notes', label: 'Back to notes' }}>
       <article className="max-w-3xl mx-auto px-6 py-14">
         <Link to="/notes" className="text-xs font-mono text-tx-accent/80 hover:underline">Notes</Link>
         <h1 className="mt-2 text-3xl md:text-4xl font-bold text-tx-primary leading-tight">{note.title}</h1>

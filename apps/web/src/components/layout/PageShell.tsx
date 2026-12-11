@@ -6,7 +6,15 @@ import BackHome from './BackHome';
 
 // Layout for every page other than the homepage: header, page fade-in,
 // Back to home at the top and bottom, footer, and the tab title.
-export default function PageShell({ title, children }: { title: string; children: ReactNode }) {
+export default function PageShell({
+  title,
+  children,
+  back,
+}: {
+  title: string;
+  children: ReactNode;
+  back?: { to: string; label: string };
+}) {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
     document.title = `${title} · Matthew Sullivan`;
@@ -17,11 +25,11 @@ export default function PageShell({ title, children }: { title: string; children
       <Header />
       <PageTransition>
         <div className="pt-8">
-          <BackHome />
+          <BackHome {...back} />
         </div>
         {children}
         <div className="pb-16">
-          <BackHome />
+          <BackHome {...back} />
         </div>
       </PageTransition>
       <Footer />
