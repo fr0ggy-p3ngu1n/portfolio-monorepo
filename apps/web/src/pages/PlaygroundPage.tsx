@@ -25,9 +25,6 @@ export default function PlaygroundPage() {
         <div className="pt-20 bg-bg-base">
           <LiveStatus />
         </div>
-        <div className="bg-bg-base pb-16">
-          <BackHome />
-        </div>
       </PageTransition>
       <Footer />
     </div>

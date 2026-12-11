@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 
-// Back link for pages other than the homepage, shown at the top and bottom.
+// Back link at the top of pages other than the homepage.
 // Defaults to home; nested pages pass their parent (a note goes back to Notes).
 export default function BackHome({
   className = '',

@@ -5,7 +5,7 @@ import PageTransition from './PageTransition';
 import BackHome from './BackHome';
 
 // Layout for every page other than the homepage: header, page fade-in,
-// Back to home at the top and bottom, footer, and the tab title.
+// a back button at the top, footer, and the tab title.
 export default function PageShell({
   title,
   children,
@@ -27,10 +27,7 @@ export default function PageShell({
         <div className="pt-8">
           <BackHome {...back} />
         </div>
-        {children}
-        <div className="pb-16">
-          <BackHome {...back} />
-        </div>
+        <div className="pb-16">{children}</div>
       </PageTransition>
       <Footer />
     </div>
