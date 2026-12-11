@@ -24,6 +24,11 @@ migrations_dir = "migrations"
 
 # Per-IP throttles for the public POST endpoints (namespace ids are
 # account-wide; redacted-records uses 1001/1002)
+# Public config (secrets go in `wrangler secret put` / .dev.vars)
+[vars]
+# Last.fm account for /api/music (the API key is the LASTFM_API_KEY secret)
+LASTFM_USER = "fr0ggy_p3ngu1n"
+
 [[ratelimits]]
 name = "CONTACT_LIMIT"
 namespace_id = "2001"

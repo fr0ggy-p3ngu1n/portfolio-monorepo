@@ -30,7 +30,8 @@ type Img = { size?: string; '#text'?: string };
 function art(images: Img[] | undefined): string | null {
   const pick = images?.find((i) => i.size === 'extralarge') ?? images?.find((i) => i.size === 'large');
   const url = text(pick?.['#text'], 500);
-  return /^https:\/\/lastfm\.freetls\.fastly\.net\//.test(url) && !url.includes(PLACEHOLDER_ART) ? url : null;
+  // Last.fm serves art from either of these CDN hosts
+  return /^https:\/\/lastfm(?:-img)?\.freetls\.fastly\.net\//.test(url) && !url.includes(PLACEHOLDER_ART) ? url : null;
 }
 
 type RawTrack = {
