@@ -60,11 +60,11 @@ const PHOTOS = {
 function Photo({ name, alt, visible }: { name: string; alt: string; visible: boolean }) {
   return (
     <picture>
-      <source type="image/avif" srcSet={`/portrait/${name}-320.avif 320w, /portrait/${name}-640.avif 640w`} sizes="(min-width: 1024px) 14rem, 11rem" />
+      <source type="image/avif" srcSet={`/portrait/${name}-320.avif 320w, /portrait/${name}-640.avif 640w`} sizes="(min-width: 1024px) 14rem, (min-width: 640px) 11rem, 8rem" />
       <img
         src={`/portrait/${name}-640.webp`}
         srcSet={`/portrait/${name}-320.webp 320w, /portrait/${name}-640.webp 640w`}
-        sizes="(min-width: 1024px) 14rem, 11rem"
+        sizes="(min-width: 1024px) 14rem, (min-width: 640px) 11rem, 8rem"
         width={640}
         height={640}
         alt={visible ? alt : ''}
@@ -106,7 +106,7 @@ export default function Portrait() {
         onClick={() => setGoose((g) => !g)}
         aria-pressed={goose}
         aria-label={goose ? 'Show Matthew again' : 'Who really writes the code? Show Goose'}
-        className="portrait peer relative block size-44 lg:size-56 rounded-full cursor-pointer outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pink-400"
+        className="portrait peer relative block size-32 sm:size-44 lg:size-56 rounded-full cursor-pointer outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pink-400"
       >
         {/* Scales on hover (CSS); tilt owns the button's own transform */}
         <span className="portrait-pop absolute inset-0 block">

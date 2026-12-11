@@ -12,6 +12,7 @@ import Contact from '../components/sections/Contact';
 
 export default function Home() {
   useEffect(() => {
+    document.title = 'Matthew Sullivan | Software Engineer';
     // Arriving from another page's nav (e.g. /#projects from /playground)
     const id = window.location.hash.slice(1);
     const el = id ? document.getElementById(id) : null;

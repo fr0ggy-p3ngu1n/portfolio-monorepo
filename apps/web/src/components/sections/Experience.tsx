@@ -148,14 +148,34 @@ function RoleBlock({ role, open, onToggle, delay }: { role: Role; open: boolean;
   );
 }
 
+// Keys are "jobIndex-roleIndex". Bump the version if the job list is reordered.
+const OPEN_ROLES_KEY = 'experience-open-roles-v1';
+
+function readOpenRoles(): Set<string> {
+  try {
+    const saved = typeof window !== 'undefined' ? localStorage.getItem(OPEN_ROLES_KEY) : null;
+    const keys = saved ? (JSON.parse(saved) as unknown) : null;
+    if (Array.isArray(keys) && keys.every((k) => typeof k === 'string')) return new Set(keys);
+  } catch {
+    // unreadable or blocked storage: fall back to the default
+  }
+  return new Set(['0-0']);
+}
+
 export default function Experience() {
-  // Only the current role starts open
-  const [open, setOpen] = useState<Set<string>>(() => new Set(['0-0']));
+  // Only the current role starts open; after that, this browser remembers
+  // which roles you opened or closed
+  const [open, setOpen] = useState<Set<string>>(readOpenRoles);
   const toggle = (key: string) =>
     setOpen((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
+      try {
+        localStorage.setItem(OPEN_ROLES_KEY, JSON.stringify([...next]));
+      } catch {
+        // storage blocked (private mode etc.): still works, just not remembered
+      }
       return next;
     });
   const timelineRef = useRef<HTMLDivElement>(null);

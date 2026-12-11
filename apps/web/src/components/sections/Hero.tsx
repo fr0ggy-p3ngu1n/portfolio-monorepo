@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { smoothScrollTo } from '../../lib/smoothScroll';
 import type { NowData, NowItem } from '@portfolio/shared';
 import Portrait from '../Portrait';
-import { api } from '../../lib/api';
+import { api, RESUME_URL } from '../../lib/api';
 import { prerenderedNow } from '../../lib/prerendered';
 import { nowMonth } from '../../lib/nowMonth';
 
@@ -113,13 +113,13 @@ type CtaLink = {
   primary?: boolean;
   section?: string;
   href?: string;
+  download?: string; // filename; same-tab download instead of a new tab
 };
 
 const LINKS: CtaLink[] = [
-  { label: 'My Experience', section: 'experience', primary: true },
-  { label: 'Projects',      section: 'projects' },
-  { label: 'LinkedIn ↗',   href: 'https://www.linkedin.com/in/mlsulli' },
-  { label: 'Get in touch',  section: 'contact' },
+  { label: 'Download resume', href: RESUME_URL, download: 'Matthew Sullivan - Resume.pdf', primary: true },
+  { label: 'Get in touch',    section: 'contact' },
+  { label: 'LinkedIn ↗',      href: 'https://www.linkedin.com/in/mlsulli' },
 ];
 
 
@@ -143,7 +143,7 @@ export default function Hero() {
 
       {/* Content */}
       <motion.div
-        className="max-w-6xl mx-auto px-6 py-24 md:py-32 w-full grid gap-12 lg:gap-y-0 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[1fr_auto_auto_1fr] lg:items-center"
+        className="max-w-6xl mx-auto px-6 py-14 sm:py-24 md:py-32 w-full grid gap-8 sm:gap-12 lg:gap-y-0 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[1fr_auto_auto_1fr] lg:items-center"
       >
         {/* Phones: portrait first. Desktop: portrait and Now card stacked and
             centred together in the right column (rows 2–3; rows 1 and 4 absorb
@@ -247,19 +247,24 @@ export default function Hero() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.9 }}
           >
-            {LINKS.map(({ label, primary, section, href }) =>
+            {LINKS.map(({ label, primary, section, href, download }) =>
               href ? (
                 <motion.a
                   key={label}
                   href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  {...(download ? { download } : { target: '_blank', rel: 'noopener noreferrer' })}
                   whileHover={{
-                    boxShadow: '0 0 24px rgba(255,255,255,0.1), inset 0 1px 0 rgba(255,255,255,0.25)',
+                    boxShadow: primary
+                      ? '0 0 28px rgba(236,72,153,0.6), 0 0 56px rgba(236,72,153,0.2)'
+                      : '0 0 24px rgba(255,255,255,0.1), inset 0 1px 0 rgba(255,255,255,0.25)',
                     transition: { boxShadow: { duration: 0 } },
                   }}
                   whileTap={{ scale: 0.97 }}
-                  className="glass px-6 py-3 text-tx-primary font-medium rounded-xl hover:text-white transition-colors"
+                  className={
+                    primary
+                      ? 'glass-accent px-6 py-3 text-pink-200 font-semibold rounded-xl hover:text-pink-100 transition-colors'
+                      : 'glass px-6 py-3 text-tx-primary font-medium rounded-xl hover:text-white transition-colors'
+                  }
                 >
                   {label}
                 </motion.a>

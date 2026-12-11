@@ -2,7 +2,7 @@
 
 > Lead Full Stack Developer in Arizona. At EHMA.ai he leads the Pro Applications team, which builds wAve, a solar sales platform, and EHMA Pro, a new B2B platform. In his own time he builds free, open-source accessibility tools: Sprout AAC, a communication app for kids, and ClearPath, a browser extension that makes websites easier to read.
 
-The portfolio is a single page at https://matthewsullivan.dev/, plus a brand guide at https://matthewsullivan.dev/brand/.
+The portfolio is a homepage at https://matthewsullivan.dev/, a Playground of live demos at https://matthewsullivan.dev/playground (a link-preview card maker on Cloudflare Workers, C compiled to WebAssembly driving an LED panel, GitHub activity, and live server stats), and a brand guide at https://matthewsullivan.dev/brand/.
 
 ## Work
 - EHMA.ai (2026–present): Lead Full Stack Developer since November 2026, leading the Pro Applications team (wAve and EHMA Pro). Joined in January 2026 as Full Stack Developer owning wAve: replaced a 14-person outsourced team, took it from zero tests to 100% coverage, cut API response times from 18 s to 316 ms, migrated 556K records with no downtime, and overhauled personal-data handling.
