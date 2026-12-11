@@ -140,8 +140,8 @@ function buildOG(): object {
         // Name
         span({ fontSize: '64px', fontWeight: 700, color: MIST, lineHeight: 1.05, letterSpacing: '-1px', marginBottom: '16px' }, 'Matthew Sullivan'),
 
-        span({ fontSize: '28px', fontWeight: 400, color: PINK, marginBottom: '10px' }, 'Full-Stack Developer'),
-        span({ fontSize: '20px', fontWeight: 400, color: LILAC, marginBottom: '40px' }, 'Currently building at EHMA.ai'),
+        span({ fontSize: '28px', fontWeight: 400, color: PINK, marginBottom: '10px' }, 'Lead Full Stack Developer'),
+        span({ fontSize: '20px', fontWeight: 400, color: LILAC, marginBottom: '40px' }, 'Leading Pro Applications at EHMA.ai'),
 
         // Tech stack pill tags
         div(

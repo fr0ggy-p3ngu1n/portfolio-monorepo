@@ -1,4 +1,4 @@
-<img src="brand/banners/github-readme-header-1280x320.png" alt="Matthew Sullivan, Full-Stack Developer. matthewsullivan.dev" width="100%">
+<img src="brand/banners/github-readme-header-1280x320.png" alt="Matthew Sullivan, Lead Full Stack Developer. matthewsullivan.dev" width="100%">
 
 # Matthew Sullivan — Portfolio
 

@@ -3,6 +3,7 @@ import { motion, useScroll, useTransform } from 'framer-motion';
 
 type Role = {
   title: string;
+  period?: string;
   bullets: string[];
 };
 
@@ -22,9 +23,22 @@ const JOBS: Job[] = [
     url: 'https://www.ehma.ai/',
     roles: [
       {
-        title: 'Full-Stack Developer',
+        title: 'Lead Full Stack Developer',
+        period: 'November 2026 – Present',
         bullets: [
-          'Took the backend from 393 tests to 3,646 (an 828% increase) while still shipping features.',
+          'Lead the Pro Applications team, which builds wAve, our solar sales platform, and EHMA Pro, our new B2B platform: the software our sales and operations teams use every day.',
+          'Decide what the team builds and when, talk through designs before work starts, and review the work that ships.',
+          'Still hands-on: I write a good share of the code myself.',
+          'Work directly with the people who use what we build, so that when something breaks or slows them down we fix the cause, not the symptom.',
+          'Report on the team\'s work to leadership each week: what shipped, what\'s at risk, and what we need from them.',
+        ],
+      },
+      {
+        title: 'Full Stack Developer',
+        period: 'January 2026 – November 2026',
+        bullets: [
+          'Built and owned wAve with one other engineer, replacing a 14-person outsourced team.',
+          'Took the platform from zero tests and silent failures to 100% test coverage while still shipping features.',
           'Cut median API response time from 18 seconds to 316ms, and polygon queries from 33 seconds to 279ms (over 100× faster).',
           'Moved 556K leads and 1,550 users from MongoDB Atlas to Azure Cosmos DB vCore with no downtime.',
           'Set up CI/CD across four repos (backend, frontend, mobile and the HR portal), with checks that block a merge until they pass.',
@@ -176,7 +190,10 @@ export default function Experience() {
                         delay: jobIndex * 0.08 + roleIndex * 0.06,
                       }}
                     >
-                      <h4 className="font-semibold text-tx-primary mb-3">{role.title}</h4>
+                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 mb-3">
+                        <h4 className="font-semibold text-tx-primary">{role.title}</h4>
+                        {role.period && <span className="text-xs text-tx-muted">{role.period}</span>}
+                      </div>
                       {role.bullets.length > 0 && (
                         <ul className="space-y-2.5 border-l border-bd-primary pl-4">
                           {role.bullets.map((b, i) => (

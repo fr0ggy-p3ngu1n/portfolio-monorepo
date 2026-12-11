@@ -1,11 +1,11 @@
 # Matthew Sullivan
 
-> Full-Stack Developer in Arizona. At EHMA.ai he works on wAve, an AI-powered solar sales platform. In his own time he builds free, open-source accessibility tools: Sprout AAC, a communication app for kids, and ClearPath, a browser extension that makes websites easier to read.
+> Lead Full Stack Developer in Arizona. At EHMA.ai he leads the Pro Applications team, which builds wAve, a solar sales platform, and EHMA Pro, a new B2B platform. In his own time he builds free, open-source accessibility tools: Sprout AAC, a communication app for kids, and ClearPath, a browser extension that makes websites easier to read.
 
 The portfolio is a single page at https://matthewsullivan.dev/, plus a brand guide at https://matthewsullivan.dev/brand/.
 
 ## Work
-- EHMA.ai: owns wAve across the full stack. In 11 weeks set up CI/CD and monitoring, raised test coverage by 828%, cut API response times from 18 s to 316 ms, migrated 556K records with no downtime, and overhauled personal-data handling.
+- EHMA.ai (2026–present): Lead Full Stack Developer since November 2026, leading the Pro Applications team (wAve and EHMA Pro). Joined in January 2026 as Full Stack Developer owning wAve: replaced a 14-person outsourced team, took it from zero tests to 100% coverage, cut API response times from 18 s to 316 ms, migrated 556K records with no downtime, and overhauled personal-data handling.
 - Ciena (2023–2025): Embedded Software Engineer and, before that, SQA Developer, after Ciena acquired Tibit.
 - Tibit Communications (2021–2023): manufacturing software engineer; built a device branding station and a network statistics web interface that ships in the Tibit/Ciena PON Manager product.
 

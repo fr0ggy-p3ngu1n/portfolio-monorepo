@@ -30,7 +30,7 @@ function LinkedInCard() {
         </picture>
         <div>
           <p className="font-bold text-tx-primary">Matthew Sullivan</p>
-          <p className="text-tx-secondary text-sm leading-snug">Full-Stack Developer at EHMA.ai</p>
+          <p className="text-tx-secondary text-sm leading-snug">Lead Full Stack Developer at EHMA.ai</p>
           <p className="text-tx-muted text-xs mt-0.5">Arizona</p>
         </div>
       </div>

@@ -6,7 +6,7 @@ import Portrait from '../Portrait';
 const NAME_WORDS = ['Matthew', 'Sullivan'];
 
 const ROLES = [
-  'Full-Stack Developer',
+  'Lead Full Stack Developer',
   'Platform Engineer',
   'iOS Developer',
   'Accessibility Engineer',
@@ -14,9 +14,9 @@ const ROLES = [
 ];
 
 // What's on the go right now. Update NOW_UPDATED whenever this changes.
-const NOW_UPDATED = 'Oct 2026';
+const NOW_UPDATED = 'Dec 2026';
 const NOW: { label: string; before?: string; link: { href: string; text: string }; after?: string }[] = [
-  { label: 'Building',      before: 'wAve at ', link: { href: 'https://www.ehma.ai/', text: 'EHMA.ai' } },
+  { label: 'Leading',       before: 'the Pro Applications team at ', link: { href: 'https://www.ehma.ai/', text: 'EHMA.ai' } },
   { label: 'Shipping',      link: { href: 'https://sproutaac.org', text: 'Sprout AAC' }, after: ': v0.1.0 is out on macOS, and v0.2 (Open Board Format support) is in progress' },
   { label: 'Just launched', link: { href: 'https://theredactedrecords.com', text: 'Redacted Records' }, after: ', a booking site for a Phoenix mixing engineer' },
   { label: 'Polishing',     link: { href: 'https://clearpathext.com', text: 'ClearPath' }, after: ': an accessibility pass before it goes into the browser stores' },
@@ -201,12 +201,11 @@ export default function Hero() {
             transition={{ duration: 0.7, delay: 0.72 }}
           >
             <p>
-              I started out writing embedded and manufacturing software at Tibit Communications,
-              where code ran on real hardware and mistakes were expensive. I still build and test
-              that way.
+              I started my career writing C for networking hardware at a startup. The hardware
+              doesn&apos;t forgive mistakes, and that&apos;s still how I think about software.
             </p>
             <p>
-              At{' '}
+              Today I lead the Pro Applications team at{' '}
               <a
                 href="https://www.ehma.ai/"
                 target="_blank"
@@ -215,10 +214,13 @@ export default function Hero() {
               >
                 EHMA.ai
               </a>
-              , I own wAve, an AI-powered solar sales platform, from front end to back end. In 11
-              weeks I set up CI/CD and monitoring, raised test coverage by 828%, cut API response
-              times from 18 seconds to 316ms, migrated 556K records with no downtime, and
-              overhauled how we handle personal data.
+              , which builds wAve, a solar sales platform that&apos;s moved tens of millions of
+              dollars, and EHMA Pro, our new B2B platform. When I started on wAve we replaced a
+              14-person outsourced team and took it from silent failures and zero tests to
+              something I&apos;m genuinely proud of: 100% test coverage, API response times down
+              from 18 seconds to 316ms, and a zero-downtime migration of over half a million
+              records. I still write a lot of the code, but most of my job now is deciding what we
+              build and making sure it&apos;s built well.
             </p>
             <p>
               Outside work, I&apos;m building{' '}
@@ -230,9 +232,11 @@ export default function Hero() {
               >
                 Sprout AAC
               </a>
-              , a free, open-source app that gives kids who can&apos;t rely on speech a way to
-              communicate. Commercial AAC apps cost $150–$250. Sprout is free.
+              , a free, open-source communication app for kids who communicate differently. The
+              commercial alternatives cost up to $250. I think that&apos;s wrong, so I&apos;m
+              building the free version.
             </p>
+            <p>I take on side projects too. If you&apos;re building something, reach out.</p>
           </motion.div>
 
           <motion.div
