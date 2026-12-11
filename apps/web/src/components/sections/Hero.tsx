@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { motion, useScroll, useTransform } from 'framer-motion';
+import { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import { smoothScrollTo } from '../../lib/smoothScroll';
 import type { NowData, NowItem } from '@portfolio/shared';
 import Portrait from '../Portrait';
@@ -124,30 +124,10 @@ const LINKS: CtaLink[] = [
 
 
 export default function Hero() {
-  const sectionRef = useRef(null);
   const role = useTypewriter(ROLES);
-  // Progress through the hero itself (0 at the top, 1 once it has scrolled
-  // away), so the fade scales with the hero's height instead of a fixed 650px
-  // that faded text you were still reading.
-  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start start', 'end start'] });
-
-  const y       = useTransform(scrollYProgress, [0, 1], [0, -120]);
-  const opacity = useTransform(scrollYProgress, [0, 0.45, 0.9], [1, 1, 0]);
-
-  // On narrower screens the hero is taller than the fade distance, so the
-  // parallax would fade the bio (and the Now card under it) while you read.
-  const [parallax, setParallax] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)');
-    const update = () => setParallax(mq.matches);
-    update();
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
-  }, []);
 
   return (
     <section
-      ref={sectionRef}
       className="relative overflow-hidden min-h-[88vh] flex items-center bg-bg-base"
     >
       {/* Animated dot-grid background */}
@@ -161,9 +141,8 @@ export default function Hero() {
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-bg-base/60 via-transparent to-bg-base" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-bg-base/70 via-transparent to-bg-base/70" />
 
-      {/* Parallax content */}
+      {/* Content */}
       <motion.div
-        style={parallax ? { y, opacity } : undefined}
         className="max-w-6xl mx-auto px-6 py-24 md:py-32 w-full grid gap-12 lg:gap-y-0 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[1fr_auto_auto_1fr] lg:items-center"
       >
         {/* Phones: portrait first. Desktop: portrait and Now card stacked and
