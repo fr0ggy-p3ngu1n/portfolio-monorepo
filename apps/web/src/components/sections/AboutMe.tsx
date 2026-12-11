@@ -4,6 +4,7 @@ import { useTilt } from '../../hooks/useTilt';
 import Icon, { type IconName } from '../Icon';
 import { useTypingStats, topBest } from '../../lib/typing';
 import { useMusicStats } from '../../lib/music';
+import MusicCard from '../music/MusicCard';
 import { Link } from 'react-router-dom';
 // The game only loads when someone summons it; the hold starts the download early.
 const loadRingRunner = () => import('../RingRunner');
@@ -61,13 +62,23 @@ const INTERESTS: Interest[] = [
 function ListeningLine() {
   const stats = useMusicStats();
   const t = stats?.recent[0];
-  if (!t) return null;
-  return (
-    <p className="text-sm text-tx-secondary mt-2">
-      {t.nowPlaying ? 'Listening now: ' : 'Last played: '}
-      <span className="text-tx-primary">{t.name}</span> by <span className="text-tx-primary">{t.artist}</span>
-    </p>
-  );
+  if (t?.nowPlaying) {
+    return (
+      <p className="text-sm text-tx-secondary mt-2">
+        Listening now: <span className="text-tx-primary">{t.name}</span> by <span className="text-tx-primary">{t.artist}</span>
+      </p>
+    );
+  }
+  // Nothing playing: this week's top artist says more than a track from hours ago
+  const top = stats?.weekTopArtist;
+  if (top) {
+    return (
+      <p className="text-sm text-tx-secondary mt-2">
+        Top artist this week: <span className="text-tx-primary">{top.name}</span> ({top.plays.toLocaleString('en-US')} plays)
+      </p>
+    );
+  }
+  return null;
 }
 
 // ─── Shared tilt card ─────────────────────────────────────────────────────────
@@ -381,6 +392,15 @@ export default function AboutMe() {
               )}
             </motion.div>
           ))}
+        </motion.div>
+        <motion.div
+          className="mt-10"
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-80px 0px' }}
+          transition={{ duration: 0.6 }}
+        >
+          <MusicCard id="listening" />
         </motion.div>
         <p className="mt-10 text-center">
           <Link to="/uses" className="text-sm font-medium text-tx-secondary hover:text-tx-accent transition-colors">

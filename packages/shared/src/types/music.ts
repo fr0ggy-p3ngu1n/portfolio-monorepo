@@ -1,5 +1,8 @@
-// GET /api/music: Matthew's Last.fm listening, trimmed to what the site shows
-// (apps/api/src/routes/music.ts).
+// GET /api/music?period=7day|1month|12month|overall: Matthew's Last.fm
+// listening, trimmed to what the site shows (apps/api/src/routes/music.ts).
+
+export type MusicPeriod = '7day' | '1month' | '12month' | 'overall';
+export const MUSIC_PERIODS: MusicPeriod[] = ['7day', '1month', '12month', 'overall'];
 
 export type MusicTrack = {
   name: string;
@@ -12,6 +15,8 @@ export type MusicTrack = {
 };
 
 export type MusicTop = { name: string; plays: number; url: string };
+export type MusicTopTrack = MusicTop & { artist: string };
+export type MusicTopAlbum = MusicTop & { artist: string; image: string | null };
 
 export type MusicStats = {
   user: string;
@@ -19,7 +24,12 @@ export type MusicStats = {
   scrobbles: number;
   since: string | null; // ISO, Last.fm account creation
   recent: MusicTrack[]; // newest first; recent[0] may be now playing
-  topArtists: MusicTop[]; // last 30 days
-  topTracks: (MusicTop & { artist: string })[]; // last 30 days
+  weekTopArtist: MusicTop | null; // most played artist in the last 7 days
+  period: MusicPeriod;
+  topArtists: MusicTop[];
+  topAlbums: MusicTopAlbum[];
+  topTracks: MusicTopTrack[];
+  weekly: { start: string; plays: number }[]; // last 12 weeks, oldest first
+  genres: string[]; // most common tags across top artists
   fetchedAt: string;
 };

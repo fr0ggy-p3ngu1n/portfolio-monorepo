@@ -3,7 +3,7 @@ import CardMaker from '../playground/CardMaker';
 import ActivityGrid from '../playground/ActivityGrid';
 import LedPanel from '../playground/LedPanel';
 import TypingCard from '../playground/TypingCard';
-import MusicCard from '../playground/MusicCard';
+import MusicCard from '../music/MusicCard';
 
 // Small live demos running on the same stack as the rest of the site
 export default function Playground() {
