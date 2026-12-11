@@ -28,9 +28,9 @@ const FALLBACK_NOW: NowData = { updatedAt: '2026-12-10T00:00:00.000Z', items: [
 
 // wAve, since I started on it (numbers match LinkedIn and the resume)
 const HERO_STATS = [
-  { value: '100%', label: 'test coverage' },
-  { value: '316ms', label: 'API time (was 18s)' },
-  { value: '500K+', label: 'records moved, no downtime' },
+  { value: '$13M+', label: 'yearly sales on a platform I co-own' },
+  { value: '14 → 2', label: 'engineers, replacing an outsourced team' },
+  { value: '57x', label: 'faster API (18s → 316ms)' },
 ];
 
 function NowCard() {
