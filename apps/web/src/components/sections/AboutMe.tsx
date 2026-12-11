@@ -6,6 +6,7 @@ import { useTypingStats, topBest } from '../../lib/typing';
 import { useMusicStats } from '../../lib/music';
 import MusicCard from '../music/MusicCard';
 import GamingCard from '../gaming/GamingCard';
+import AlbumCard from '../music/AlbumCard';
 import { useGamingStats, fmtHours } from '../../lib/gaming';
 import { Link } from 'react-router-dom';
 // The game only loads when someone summons it; the hold starts the download early.
@@ -24,7 +25,7 @@ const INTERESTS: Interest[] = [
     icon: 'mic',
     title: 'Metal Vocalist',
     description:
-      "I sing in Bewitched Cadaver, a metal band. It's my main creative outlet outside of code.",
+      "Bewitched Cadaver is my solo metal project and my main creative outlet outside of code. My debut album is playable below.",
     href: 'https://linktr.ee/BewitchedCadaver',
   },
   {
@@ -414,6 +415,15 @@ export default function AboutMe() {
         </motion.div>
         <motion.div
           className="mt-10"
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-80px 0px' }}
+          transition={{ duration: 0.6 }}
+        >
+          <AlbumCard id="album" />
+        </motion.div>
+        <motion.div
+          className="mt-6"
           initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: '-80px 0px' }}
