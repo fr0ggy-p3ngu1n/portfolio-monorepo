@@ -56,65 +56,43 @@ const bandcampBg = (light: boolean) => (light ? '#ffffff' : '#333333');
 const bandcampUrl = (light: boolean) =>
   `https://bandcamp.com/EmbeddedPlayer/album=${ALBUM.bandcampId}/size=large/bgcol=${light ? 'ffffff' : '333333'}/linkcol=f97316/artwork=none/tracklist=true/autoplay=true/`;
 
-// Spotify's official iFrame API (loader on open.spotify.com, which pulls its
-// code from embed-cdn.spotifycdn.com; both allowed in the CSP) is the only way to start its player from the page. Loaded once, on
-// the first press of play.
-type SpotifyController = { play: () => void; destroy: () => void; addListener: (e: string, cb: () => void) => void };
-type SpotifyApi = { createController: (el: HTMLElement, opts: object, cb: (c: SpotifyController) => void) => void };
-let spotifyApi: Promise<SpotifyApi> | null = null;
+// Spotify's player speaks a small postMessage protocol (the one its iFrame
+// API library uses): it posts {type: 'ready'} once loaded, and accepts
+// {command: 'play'}. Talking to it directly avoids loading Spotify's library,
+// which needs 'unsafe-eval' in the CSP. utm_source=iframe-api is what tells
+// the embed to listen.
+const SPOTIFY_ORIGIN = 'https://open.spotify.com';
+const SPOTIFY_EMBED = `${SPOTIFY_ORIGIN}/embed/album/${ALBUM.spotifyId}?utm_source=iframe-api`;
 
-function loadSpotifyApi(): Promise<SpotifyApi> {
-  spotifyApi ??= new Promise((resolve, reject) => {
-    let settled = false;
-    (window as unknown as { onSpotifyIframeApiReady: (api: SpotifyApi) => void }).onSpotifyIframeApiReady = (api) => {
-      settled = true;
-      resolve(api);
-    };
-    const script = document.createElement('script');
-    script.src = 'https://open.spotify.com/embed/iframe-api/v1';
-    script.async = true;
-    const fail = () => {
-      if (settled) return;
-      settled = true;
-      spotifyApi = null;
-      reject(new Error('Spotify player script failed'));
-    };
-    script.onerror = fail;
-    // A blocked or stalled second script never calls back; don't wait forever
-    window.setTimeout(fail, 8000);
-    document.head.appendChild(script);
-  });
-  return spotifyApi;
-}
-
-const SPOTIFY_EMBED = `https://open.spotify.com/embed/album/${ALBUM.spotifyId}?theme=0`;
-
-/** Spotify player that starts playing once it's ready; a plain embed if the API can't load */
+/** Spotify player that starts playing as soon as it says it's ready */
 function SpotifyPlayer({ onReady }: { onReady: () => void }) {
-  const host = useRef<HTMLDivElement>(null);
-  const [fallback, setFallback] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
-    let controller: SpotifyController | null = null;
-    let live = true;
-    loadSpotifyApi()
-      .then((api) => {
-        if (!live || !host.current) return;
-        const el = document.createElement('div');
-        host.current.appendChild(el);
-        api.createController(el, { uri: `spotify:album:${ALBUM.spotifyId}`, width: '100%', height: 352 }, (c) => {
-          controller = c;
-          if (!live) return c.destroy();
-          c.addListener('ready', () => { onReady(); c.play(); });
-        });
-      })
-      .catch(() => live && setFallback(true));
-    return () => { live = false; controller?.destroy(); };
+    const send = (command: string) => frame.current?.contentWindow?.postMessage({ command }, SPOTIFY_ORIGIN);
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== SPOTIFY_ORIGIN || e.source !== frame.current?.contentWindow) return;
+      if ((e.data as { type?: string } | null)?.type === 'ready') {
+        send('load_complete_ack');
+        send('play');
+        onReady();
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (fallback) {
-    return <iframe title={`${ALBUM.title} by ${ALBUM.band} on Spotify`} src={SPOTIFY_EMBED} onLoad={onReady} className="h-[352px] w-full border-0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" />;
-  }
-  return <div ref={host} className="h-[352px] w-full [&_iframe]:block [&_iframe]:border-0" />;
+  return (
+    <iframe
+      ref={frame}
+      title={`${ALBUM.title} by ${ALBUM.band} on Spotify`}
+      src={SPOTIFY_EMBED}
+      // If 'ready' never arrives, still show the player once the page loads
+      onLoad={() => window.setTimeout(onReady, 1500)}
+      className="block h-[352px] w-full border-0"
+      allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+      referrerPolicy="strict-origin-when-cross-origin"
+    />
+  );
 }
 
 export default function AlbumCard({ id }: { id?: string }) {
