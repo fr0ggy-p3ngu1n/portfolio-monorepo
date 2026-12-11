@@ -20,9 +20,10 @@
     "@prisma/client": "^7.10.1",
     "@resvg/resvg-wasm": "^2.6.2",
     "bcryptjs": "^3.0.0",
-    "hono": "^4.13.14",
+    "harfbuzzjs": "0.10.0",
+    "hono": "4.13.22",
     "resend": "^6.0.0",
-    "satori": "^0.19.3",
+    "satori": "0.33.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {

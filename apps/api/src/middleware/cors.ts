@@ -14,7 +14,8 @@ export const cors = honoCors({
     ALLOWED_ORIGINS.has(origin) || PREVIEW_ORIGIN.test(origin) ? origin : null,
   allowHeaders: ['Content-Type', 'Authorization'],
   allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  credentials: true,
+  // Admin auth is a bearer token, never a cookie, so no credentialed requests
+  credentials: false,
   // Playground card maker shows whether a card came from the edge cache
   exposeHeaders: ['X-Cache'],
 });

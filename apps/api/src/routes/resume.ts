@@ -49,6 +49,9 @@ app.put('/', adminAuth(), async (c) => {
   if (!file) return c.json({ error: 'No file provided' }, 400);
   if (file.type !== 'application/pdf') return c.json({ error: 'File must be a PDF' }, 400);
   if (file.size > 10 * 1024 * 1024) return c.json({ error: 'File too large (max 10 MB)' }, 400);
+  // The browser sets file.type from the extension; check it really is a PDF
+  const magic = new TextDecoder().decode(new Uint8Array(await file.slice(0, 5).arrayBuffer()));
+  if (magic !== '%PDF-') return c.json({ error: 'File must be a PDF' }, 400);
 
   const head = await c.env.ASSETS.put('resume.pdf', file.stream(), {
     httpMetadata: { contentType: 'application/pdf' },

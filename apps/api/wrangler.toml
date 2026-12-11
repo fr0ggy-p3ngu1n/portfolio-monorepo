@@ -16,6 +16,11 @@ type = "CompiledWasm"
 globs = ["**/*.wasm"]
 fallthrough = false
 
+# satori's HarfBuzz dependency loads its WASM from disk on import, which
+# Workers can't do; this shim hands it the pre-compiled module instead.
+[alias]
+"harfbuzzjs" = "./src/shims/harfbuzz.js"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "portfolio-db"

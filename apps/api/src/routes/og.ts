@@ -58,8 +58,8 @@ async function ensureInit() {
   //    jsDelivr CDN caches aggressively so font fetches are fast after cold-start.
   const [[bold, regular]] = await Promise.all([
     Promise.all([
-      fetch('https://cdn.jsdelivr.net/npm/@fontsource/inter/files/inter-latin-700-normal.woff').then(r => r.arrayBuffer()),
-      fetch('https://cdn.jsdelivr.net/npm/@fontsource/inter/files/inter-latin-400-normal.woff').then(r => r.arrayBuffer()),
+      fetch('https://cdn.jsdelivr.net/npm/@fontsource/inter@5.3.0/files/inter-latin-700-normal.woff').then(r => r.arrayBuffer()),
+      fetch('https://cdn.jsdelivr.net/npm/@fontsource/inter@5.3.0/files/inter-latin-400-normal.woff').then(r => r.arrayBuffer()),
     ]),
     initResvg.ensure(),
   ]);
