@@ -11,6 +11,7 @@ import analyticsRoutes   from './routes/analytics';
 import statusRoutes      from './routes/status';
 import activityRoutes    from './routes/activity';
 import nowRoutes         from './routes/now';
+import musicRoutes       from './routes/music';
 
 export type Bindings = {
   DB: D1Database;
@@ -26,6 +27,10 @@ export type Bindings = {
   STATUS_LIMIT: RateLimit;
   OG_LIMIT: RateLimit;
   ACTIVITY_LIMIT: RateLimit;
+  MUSIC_LIMIT: RateLimit;
+  // Last.fm (routes/music.ts): API key secret + username var
+  LASTFM_API_KEY?: string;
+  LASTFM_USER?: string;
   // Fine-grained GitHub token, public repositories read-only (routes/activity.ts)
   GITHUB_TOKEN?: string;
   // Set by the deploy workflow (wrangler deploy --var)
@@ -52,5 +57,6 @@ app.route('/api/analytics',   analyticsRoutes);
 app.route('/api/status',      statusRoutes);
 app.route('/api/activity',    activityRoutes);
 app.route('/api/now',         nowRoutes);
+app.route('/api/music',       musicRoutes);
 
 export default app;

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useTilt } from '../../hooks/useTilt';
 import Icon, { type IconName } from '../Icon';
 import { useTypingStats, topBest } from '../../lib/typing';
+import { useMusicStats } from '../../lib/music';
 // The game only loads when someone summons it; the hold starts the download early.
 const loadRingRunner = () => import('../RingRunner');
 const RingRunner = lazy(loadRingRunner);
@@ -54,6 +55,20 @@ const INTERESTS: Interest[] = [
   },
 ];
 
+// ─── Metal Vocalist card: what's playing on Last.fm ───────────────────────────
+// Plain text: the whole card is already a link (to the band), and links can't nest
+function ListeningLine() {
+  const stats = useMusicStats();
+  const t = stats?.recent[0];
+  if (!t) return null;
+  return (
+    <p className="text-sm text-tx-secondary mt-2">
+      {t.nowPlaying ? 'Listening now: ' : 'Last played: '}
+      <span className="text-tx-primary">{t.name}</span> by <span className="text-tx-primary">{t.artist}</span>
+    </p>
+  );
+}
+
 // ─── Shared tilt card ─────────────────────────────────────────────────────────
 function TiltCard({ interest }: { interest: Interest }) {
   const { ref, onMouseMove, onMouseLeave } = useTilt(7);
@@ -69,6 +84,7 @@ function TiltCard({ interest }: { interest: Interest }) {
           )}
         </h3>
         <p className="text-sm text-tx-secondary leading-relaxed">{interest.description}</p>
+        {interest.title === 'Metal Vocalist' && <ListeningLine />}
       </div>
     </>
   );

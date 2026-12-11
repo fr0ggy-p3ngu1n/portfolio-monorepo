@@ -1,7 +1,8 @@
 // Runs after `vite build`. Renders the homepage to static HTML and writes the
 // three HTML entry points Cloudflare Pages serves:
 //   dist/index.html        — "/" with the homepage pre-rendered, projects and the Now card inlined
-//   dist/playground.html   — /playground pre-rendered, with its own title and description
+//   dist/<path>.html       — every other page (pages() in entry-server.tsx) pre-rendered with its own head tags
+//   dist/sitemap.xml       — generated from the same page list
 //   dist/admin/index.html  — empty app shell for /admin/* (see public/_redirects)
 //   dist/404.html          — empty app shell; Pages serves it with a 404 status
 import { build, loadEnv } from 'vite';
@@ -25,7 +26,7 @@ await build({
     emptyOutDir: true,
   },
 });
-const { render, renderPlayground } = await import(pathToFileURL(path.join(serverOut, 'entry-server.js')).href);
+const { render, pages, renderPage } = await import(pathToFileURL(path.join(serverOut, 'entry-server.js')).href);
 
 let projects = [];
 try {
@@ -60,31 +61,59 @@ const page = shell.replace(
 );
 
 await writeFile(path.join(dist, 'index.html'), page);
-// /playground: same shell with its own head tags (homepage-only JSON-LD dropped)
-const PG_TITLE = 'Playground · Matthew Sullivan';
-const PG_DESC = 'Live demos running on the same stack as matthewsullivan.dev: a link-preview card maker on Cloudflare Workers, C compiled to WebAssembly, GitHub activity, and live server stats.';
-let pgHead = shell
-  .replace(/<title>[^<]*<\/title>/, `<title>${PG_TITLE}</title>`)
-  .replace(/(<meta name="description" content=")[^"]*"/, `$1${PG_DESC}"`)
-  .replace(/(<link rel="canonical" href=")[^"]*"/, '$1https://matthewsullivan.dev/playground"')
-  .replace(/(<meta property="og:url"\s+content=")[^"]*"/, '$1https://matthewsullivan.dev/playground"')
-  .replace(/(<meta (?:property="og:title"|name="twitter:title")\s+content=")[^"]*"/g, `$1${PG_TITLE}"`)
-  .replace(/(<meta (?:property="og:description"|name="twitter:description")\s+content=")[^"]*"/g, `$1${PG_DESC}"`)
-  .replace(/\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/, '');
-for (const needle of [PG_TITLE, 'https://matthewsullivan.dev/playground"']) {
-  if (!pgHead.includes(needle)) throw new Error(`prerender: playground head swap failed (${needle})`);
+// Every other page: the same shell with its own head tags (the homepage-only
+// JSON-LD dropped), written as <path>.html, which Pages serves at <path>.
+const SITE = 'https://matthewsullivan.dev';
+const esc = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+function withHead(page) {
+  const title = `${page.title} · Matthew Sullivan`;
+  const url = SITE + page.path;
+  const head = shell
+    .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
+    .replace(/(<meta name="description" content=")[^"]*"/, `$1${esc(page.description)}"`)
+    .replace(/(<link rel="canonical" href=")[^"]*"/, `$1${url}"`)
+    .replace(/(<meta property="og:url"\s+content=")[^"]*"/, `$1${url}"`)
+    .replace(/(<meta property="og:type"\s+content=")[^"]*"/, `$1${page.type === 'article' ? 'article' : 'website'}"`)
+    .replace(/(<meta (?:property="og:title"|name="twitter:title")\s+content=")[^"]*"/g, `$1${esc(title)}"`)
+    .replace(/(<meta (?:property="og:description"|name="twitter:description")\s+content=")[^"]*"/g, `$1${esc(page.description)}"`)
+    .replace(/\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/, '');
+  if (!head.includes(`<title>${esc(title)}</title>`) || !head.includes(`href="${url}"`)) {
+    throw new Error(`prerender: head swap failed for ${page.path}`);
+  }
+  return head;
 }
-let pgHtml = '';
-try {
-  pgHtml = renderPlayground();
-} catch (err) {
-  console.warn(`prerender: /playground render failed (${err.message}); serving the empty shell`);
+
+const pageList = pages();
+let rendered = 0;
+for (const page of pageList) {
+  let html = '';
+  try {
+    html = renderPage(page.path);
+    rendered++;
+  } catch (err) {
+    console.warn(`prerender: ${page.path} render failed (${err.message}); serving the empty shell`);
+  }
+  const file = path.join(dist, `${page.path.slice(1)}.html`);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, withHead(page).replace('<div id="root"></div>', `<div id="root">${html}</div>`));
 }
-// playground.html, which Pages serves at /playground (no trailing-slash redirect)
-await writeFile(path.join(dist, 'playground.html'), pgHead.replace('<div id="root"></div>', `<div id="root">${pgHtml}</div>`));
+
+// Sitemap from the same list, so new notes and case studies appear in it
+const today = new Date().toISOString().slice(0, 10);
+const urls = [
+  { loc: `${SITE}/`, lastmod: today, priority: '1.0' },
+  ...pageList.map((p) => ({ loc: SITE + p.path, lastmod: p.date ?? today, priority: p.path.split('/').length > 2 ? '0.6' : '0.5' })),
+  { loc: `${SITE}/brand/`, priority: '0.3' },
+];
+await writeFile(path.join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map((u) => `  <url>\n    <loc>${u.loc}</loc>\n${u.lastmod ? `    <lastmod>${u.lastmod}</lastmod>\n` : ''}    <priority>${u.priority}</priority>\n  </url>`).join('\n')}
+</urlset>
+`);
+
 await mkdir(path.join(dist, 'admin'), { recursive: true });
 await writeFile(path.join(dist, 'admin', 'index.html'), shell);
 await writeFile(path.join(dist, '404.html'), shell);
 await rm(serverOut, { recursive: true, force: true });
 
-console.log(`prerender: homepage rendered (${(appHtml.length / 1024).toFixed(0)} KB, ${projects.length} projects, Now card ${now ? 'from API' : 'fallback'}; /playground ${(pgHtml.length / 1024).toFixed(0)} KB)`);
+console.log(`prerender: homepage rendered (${(appHtml.length / 1024).toFixed(0)} KB, ${projects.length} projects, Now card ${now ? 'from API' : 'fallback'}; ${rendered}/${pageList.length} other pages, sitemap ${urls.length} URLs)`);

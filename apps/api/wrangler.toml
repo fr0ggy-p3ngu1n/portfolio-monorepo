@@ -50,6 +50,11 @@ name = "ACTIVITY_LIMIT"
 namespace_id = "2006"
 simple = { limit = 30, period = 60 }
 
+[[ratelimits]]
+name = "MUSIC_LIMIT"
+namespace_id = "2008"
+simple = { limit = 30, period = 60 }
+
 [[r2_buckets]]
 binding = "ASSETS"
 bucket_name = "portfolio-assets"

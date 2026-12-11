@@ -4,6 +4,9 @@ import { api } from '../../lib/api';
 import type { Project } from '@portfolio/shared';
 import { useTilt } from '../../hooks/useTilt';
 import { prerenderedProjects } from '../../lib/prerendered';
+import { Link } from 'react-router-dom';
+import ReleaseBadge from '../ReleaseBadge';
+import { caseStudySlugForTitle, githubRepo } from '../../lib/contentIndex';
 
 const TECH_NOTES = [
   {
@@ -101,6 +104,8 @@ const ProjectCard = memo(function ProjectCard({ project, index, onSelect, onWiza
   onSelect: (p: Project) => void;
   onWizard: (e: React.MouseEvent) => void;
 }) {
+  const studySlug = caseStudySlugForTitle(project.title);
+  const releaseRepo = studySlug ? githubRepo(project.repoUrl) : null;
   const { ref, onMouseMove, onMouseLeave } = useTilt();
   return (
     <motion.article
@@ -169,7 +174,21 @@ const ProjectCard = memo(function ProjectCard({ project, index, onSelect, onWiza
             ))}
           </div>
         )}
+        {releaseRepo && (
+          <div className="mb-3 -mt-1 empty:hidden">
+            <ReleaseBadge repo={releaseRepo} />
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-auto">
+          {studySlug && (
+            <Link
+              to={`/projects/${studySlug}`}
+              onClick={(e) => e.stopPropagation()}
+              className="text-sm font-semibold text-tx-primary hover:text-tx-accent transition-colors"
+            >
+              Case study →
+            </Link>
+          )}
           {project.demoUrl && (
             <a
               href={project.demoUrl}
@@ -393,6 +412,14 @@ export default function Projects() {
                 {selected.title === 'Personal Portfolio' && <TechNote />}
 
                 <div className="flex flex-wrap gap-3 pt-4 border-t border-white/10 mt-5">
+                  {caseStudySlugForTitle(selected.title) && (
+                    <Link
+                      to={`/projects/${caseStudySlugForTitle(selected.title)}`}
+                      className="glass px-4 py-2 text-tx-primary text-sm font-semibold rounded-xl hover:text-tx-accent transition-colors"
+                    >
+                      Read the case study →
+                    </Link>
+                  )}
                   {selected.demoUrl && (
                     <a
                       href={selected.demoUrl}

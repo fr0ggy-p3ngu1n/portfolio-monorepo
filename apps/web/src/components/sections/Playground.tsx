@@ -3,6 +3,7 @@ import CardMaker from '../playground/CardMaker';
 import ActivityGrid from '../playground/ActivityGrid';
 import LedPanel from '../playground/LedPanel';
 import TypingCard from '../playground/TypingCard';
+import MusicCard from '../playground/MusicCard';
 
 // Small live demos running on the same stack as the rest of the site
 export default function Playground() {
@@ -32,6 +33,7 @@ export default function Playground() {
           <LedPanel />
           <ActivityGrid />
           <TypingCard />
+          <MusicCard />
         </div>
       </div>
     </section>

@@ -82,4 +82,14 @@ app.put('/:id/read', adminAuth(), async (c) => {
   }
 });
 
+app.delete('/:id', adminAuth(), async (c) => {
+  const db = createPrismaClient(c.env.DB);
+  try {
+    await db.contactSubmission.delete({ where: { id: c.req.param('id') } });
+    return c.json({ ok: true });
+  } catch {
+    return c.json({ error: 'Not found' }, 404);
+  }
+});
+
 export default app;

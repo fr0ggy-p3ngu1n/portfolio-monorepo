@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
+import { preloadPage } from './router/lazyPages';
 
 // Easter Egg E — for the curious developer 🧙
 console.log(
@@ -18,8 +19,14 @@ console.log(
   'color: #6b7280; font-size: 11px;',
 );
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+// Load the current page's code first (content pages are lazy), so the
+// pre-rendered HTML stays on screen until the app can render the same page
+preloadPage(window.location.pathname)
+  .catch(() => {})
+  .then(() => {
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+  });

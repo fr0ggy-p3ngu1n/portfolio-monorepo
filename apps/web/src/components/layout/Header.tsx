@@ -14,6 +14,7 @@ const NAV_SECTIONS: { label: string; id: string; page?: string }[] = [
   { label: 'Projects',   id: 'projects'   },
   { label: 'Skills',     id: 'skills'     },
   { label: 'Playground', id: 'playground', page: '/playground' },
+  { label: 'Notes',      id: 'notes',      page: '/notes'      },
   { label: 'About',      id: 'about'      },
   { label: 'Contact',    id: 'contact'    },
 ];
@@ -37,6 +38,7 @@ export default function Header() {
       { rootMargin: '-20% 0px -70% 0px', threshold: 0 },
     );
     if (pathname === '/playground') setActiveId('playground');
+    if (pathname.startsWith('/notes')) setActiveId('notes');
     NAV_SECTIONS.forEach(({ id }) => {
       const el = document.getElementById(id);
       if (el) observer.observe(el);

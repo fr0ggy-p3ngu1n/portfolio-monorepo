@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { SubmitScoreSchema } from '@portfolio/shared';
 import { createPrismaClient } from '../lib/prisma';
+import { adminAuth } from '../middleware/adminAuth';
 import type { Bindings } from '../index';
 
 const app = new Hono<{ Bindings: Bindings }>();
@@ -51,6 +52,25 @@ app.get('/', async (c) => {
     take:    10,
   });
   return c.json({ entries }, 200, { 'Cache-Control': 'public, max-age=60' });
+});
+
+// ─── Admin: moderate the board ────────────────────────────────────────────────
+
+// Every score (not just the top 10), so junk or offensive names can be found
+app.get('/all', adminAuth(), async (c) => {
+  const db = createPrismaClient(c.env.DB);
+  const entries = await db.leaderboardEntry.findMany({ orderBy: { score: 'desc' }, take: 500 });
+  return c.json({ entries }, 200, { 'Cache-Control': 'no-store' });
+});
+
+app.delete('/:id', adminAuth(), async (c) => {
+  const db = createPrismaClient(c.env.DB);
+  try {
+    await db.leaderboardEntry.delete({ where: { id: c.req.param('id') } });
+    return c.json({ ok: true });
+  } catch {
+    return c.json({ error: 'Not found' }, 404);
+  }
 });
 
 // ─── POST / — submit a score ──────────────────────────────────────────────────

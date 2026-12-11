@@ -4,6 +4,7 @@ import { api } from '../../lib/api';
 import type { Project, ContactSubmission } from '@portfolio/shared';
 import AnalyticsSection from './AnalyticsSection';
 import NowSection from './NowSection';
+import LeaderboardSection from './LeaderboardSection';
 
 type ResumeInfo = { exists: boolean; uploaded?: string; size?: number; filename?: string | null };
 
@@ -109,6 +110,17 @@ export default function Dashboard() {
     } catch (err) {
       setResumeError(err instanceof Error ? err.message : 'Upload failed');
       setResumeStatus('error');
+    }
+  };
+
+  const deleteContact = async (id: string, name: string) => {
+    if (!confirm(`Delete the message from ${name}?`)) return;
+    setActionError('');
+    try {
+      await api.delete(`/api/contact/${id}`);
+      setContacts((prev) => prev.filter((c) => c.id !== id));
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to delete message');
     }
   };
 
@@ -262,6 +274,8 @@ export default function Dashboard() {
         </div>
       </section>
 
+      <LeaderboardSection />
+
       {/* ── Contact submissions ── */}
       <section>
         <h2 className="text-xl font-bold text-gray-900 mb-4">
@@ -291,14 +305,24 @@ export default function Dashboard() {
                       {new Date(c.createdAt).toLocaleString()}
                     </p>
                   </div>
-                  {!c.read && (
-                    <button
-                      onClick={() => markRead(c.id)}
-                      className="shrink-0 text-xs text-blue-600 hover:underline"
-                    >
-                      Mark read
+                  <div className="shrink-0 flex flex-col items-end gap-1.5 text-xs">
+                    {/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(c.email) && (
+                      <a
+                        href={`mailto:${c.email}?subject=${encodeURIComponent('Re: your message on matthewsullivan.dev')}&body=${encodeURIComponent(`\n\n> ${c.message.split('\n').join('\n> ')}`)}`}
+                        className="text-blue-600 hover:underline"
+                      >
+                        Reply
+                      </a>
+                    )}
+                    {!c.read && (
+                      <button onClick={() => markRead(c.id)} className="text-blue-600 hover:underline">
+                        Mark read
+                      </button>
+                    )}
+                    <button onClick={() => deleteContact(c.id, c.name)} className="text-red-600 hover:underline">
+                      Delete
                     </button>
-                  )}
+                  </div>
                 </div>
               </div>
             ))}
