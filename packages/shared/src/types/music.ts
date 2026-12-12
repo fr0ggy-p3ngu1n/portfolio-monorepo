@@ -32,4 +32,5 @@ export type MusicStats = {
   weekly: { start: string; plays: number }[]; // last 12 weeks, oldest first
   genres: string[]; // most common tags across top artists
   fetchedAt: string;
+  stale?: boolean; // some part came from an expired copy; a fresh one is being built
 };

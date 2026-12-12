@@ -41,4 +41,5 @@ export type GamingStats = {
   links: { label: string; url: string }[];
   playstation: { cardImage: string; profileUrl: string };
   fetchedAt: string;
+  stale?: boolean; // some part came from an expired copy; a fresh one is being built
 };

@@ -9,6 +9,7 @@ import {
   type MusicTrack,
 } from '@portfolio/shared';
 import type { Bindings } from '../index';
+import { sectionCache } from '../lib/edgeCache';
 
 // Matthew's Last.fm listening for the Playground card, the homepage card and
 // the Metal Vocalist line. Last.fm needs an API key, so this runs here with
@@ -16,13 +17,15 @@ import type { Bindings } from '../index';
 // (LASTFM_USER).
 //
 // Each part is cached at the edge for as long as it stays meaningful, and one
-// copy is shared by every visitor:
-//   now playing + recent + profile     90 s
-//   top artists / albums / tracks      1 h, per period
-//   plays per week (12 weeks)          1 h
-//   genres (tags of top artists)       24 h
-// Expiry is checked in code (x-stored-at), because Cloudflare keeps cache
-// entries longer than max-age (see routes/activity.ts).
+// copy is shared by every visitor. Past its fresh time an expired copy is
+// still served instantly (up to the stale limit) while a new one is built in
+// the background (lib/edgeCache.ts); the response says `stale: true` then, and
+// the page asks again a few seconds later.
+//                                      fresh   stale limit
+//   now playing + recent + profile     90 s    6 h
+//   top artists / albums / tracks      1 h     7 days   (per period)
+//   plays per week (12 weeks)          1 h     7 days
+//   genres (tags of top artists)       24 h    30 days
 
 const BROWSER_TTL_SECONDS = 60;
 const ERROR_TTL_SECONDS = 120;
@@ -83,20 +86,9 @@ app.get('/', async (c) => {
     return c.json({ error: 'Listening stats are unavailable right now' }, 502, { 'Cache-Control': `public, max-age=${ERROR_TTL_SECONDS}` });
   }
 
-  // Cached JSON section: fresh copy if younger than ttl, else rebuild
-  async function section<T>(name: string, ttlSeconds: number, build: () => Promise<T>): Promise<T> {
-    const cacheKey = new Request(`${origin}/api/music/_cache/${name}`, { method: 'GET' });
-    const hit = await cache.match(cacheKey);
-    const storedAt = Number(hit?.headers.get('x-stored-at'));
-    if (hit && storedAt && Date.now() - storedAt < ttlSeconds * 1000) return hit.json() as Promise<T>;
-    const value = await build();
-    c.executionCtx.waitUntil(
-      cache.put(cacheKey, new Response(JSON.stringify(value), {
-        headers: { 'content-type': 'application/json', 'x-stored-at': String(Date.now()), 'cache-control': `public, max-age=${ttlSeconds}` },
-      })),
-    );
-    return value;
-  }
+  // Cached JSON sections, stale-while-revalidate (lib/edgeCache.ts)
+  const sections = sectionCache(c.executionCtx, origin, 'music');
+  const section = sections.section;
 
   const call = async <T>(method: string, extra: Record<string, string> = {}): Promise<T> => {
     const qs = new URLSearchParams({ method, api_key: key, format: 'json', ...extra });
@@ -116,7 +108,7 @@ app.get('/', async (c) => {
   try {
     const [live, tops, weekly] = await Promise.all([
       // Profile, now playing / recent, and this week's top artist
-      section(`live`, 90, async () => {
+      section(`live`, 90, 6 * 3600, async () => {
         const [info, recent, week] = await Promise.all([
           call<{ user?: { playcount?: string; registered?: { unixtime?: string }; url?: string } }>('user.getinfo'),
           call<{ recenttracks?: { track?: RawTrack[] | RawTrack } }>('user.getrecenttracks', { limit: '8' }),
@@ -150,7 +142,7 @@ app.get('/', async (c) => {
         };
       }),
       // Top artists, albums and tracks for the chosen period
-      section(`tops-${period}`, 3600, async () => {
+      section(`tops-${period}`, 3600, 7 * 86400, async () => {
         const [artists, albums, tracks] = await Promise.all([
           topArtistsFor(period, 6),
           call<{ topalbums?: { album?: { name?: string; playcount?: string; url?: string; artist?: { name?: string }; image?: Img[] }[] } }>('user.gettopalbums', { period, limit: '9' }),
@@ -168,7 +160,7 @@ app.get('/', async (c) => {
       }),
       // Plays per week for the last 12 weeks: getrecenttracks with a date
       // range reports the total in @attr, so each week is one tiny request
-      section(`weekly`, 3600, async () => {
+      section(`weekly`, 3600, 7 * 86400, async () => {
         const now = Math.floor(Date.now() / 1000);
         const weeks = Array.from({ length: 12 }, (_, i) => {
           const to = now - i * WEEK_S;
@@ -184,7 +176,7 @@ app.get('/', async (c) => {
     ]);
 
     // Genres from the top artists of the last 12 months, weighted by plays
-    const genres = await section(`genres`, 86400, async () => {
+    const genres = await section(`genres`, 86400, 30 * 86400, async () => {
       const artists = await topArtistsFor('12month', 8);
       const weights = new Map<string, number>();
       await Promise.all(
@@ -200,8 +192,9 @@ app.get('/', async (c) => {
       return [...weights.entries()].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([tag]) => tag);
     }).catch(() => [] as string[]);
 
-    const stats: MusicStats = { user, ...live, period, ...tops, weekly, genres, fetchedAt: new Date().toISOString() };
-    return c.json(stats, 200, { 'Cache-Control': `public, max-age=${BROWSER_TTL_SECONDS}` });
+    const stats: MusicStats = { user, ...live, period, ...tops, weekly, genres, fetchedAt: new Date().toISOString(), ...(sections.stale ? { stale: true } : {}) };
+    // A stale answer is re-asked for in a few seconds, so browsers mustn't keep it
+    return c.json(stats, 200, { 'Cache-Control': sections.stale ? 'no-store' : `public, max-age=${BROWSER_TTL_SECONDS}` });
   } catch (err) {
     console.error('music:', err instanceof Error ? err.message : err);
     c.executionCtx.waitUntil(cache.put(errorKey, new Response('1', { headers: { 'x-stored-at': String(Date.now()), 'cache-control': `public, max-age=${ERROR_TTL_SECONDS}` } })));

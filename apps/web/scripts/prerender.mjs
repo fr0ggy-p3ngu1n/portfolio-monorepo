@@ -1,6 +1,6 @@
 // Runs after `vite build`. Renders the homepage to static HTML and writes the
 // three HTML entry points Cloudflare Pages serves:
-//   dist/index.html        — "/" with the homepage pre-rendered, projects and the Now card inlined
+//   dist/index.html        — "/" with the homepage pre-rendered, projects, the Now card and music/gaming snapshots inlined
 //   dist/<path>.html       — every other page (pages() in entry-server.tsx) pre-rendered with its own head tags
 //   dist/sitemap.xml       — generated from the same page list
 //   dist/admin/index.html  — empty app shell for /admin/* (see public/_redirects)
@@ -48,16 +48,39 @@ try {
   console.warn(`prerender: couldn't load the Now card from ${apiUrl} (${err.message}); using the built-in fallback`);
 }
 
+// Music (Last.fm) and gaming (Steam) snapshots, so those cards paint with real
+// numbers; the page swaps in live data as soon as it loads (lib/liveStore.ts).
+// The daily deploy-web cron keeps them from getting more than a day old.
+async function snapshot(url, label) {
+  try {
+    const res = await fetch(url, { headers: { Origin: 'https://matthewsullivan.dev' } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const { stale: _stale, ...data } = await res.json();
+    return data;
+  } catch (err) {
+    console.warn(`prerender: couldn't load ${label} from ${apiUrl} (${err.message}); the card loads it at runtime`);
+    return null;
+  }
+}
+const [music, gaming] = await Promise.all([
+  snapshot(`${apiUrl}/api/music?period=1month`, 'music stats'),
+  snapshot(`${apiUrl}/api/gaming`, 'gaming stats'),
+]);
+
 const shell = await readFile(path.join(dist, 'index.html'), 'utf8');
 if (!shell.includes('<div id="root"></div>')) throw new Error('prerender: root div not found in dist/index.html');
 
-const appHtml = render(projects, now);
+const appHtml = render(projects, now, music, gaming);
 // Escape "<" so project text can't close the script tag early.
 const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
+const statsScripts =
+  (music ? `\n    <script type="application/json" id="prerendered-music">${json(music)}</script>` : '') +
+  (gaming ? `\n    <script type="application/json" id="prerendered-gaming">${json(gaming)}</script>` : '');
 const page = shell.replace(
   '<div id="root"></div>',
   `<div id="root">${appHtml}</div>\n    <script type="application/json" id="prerendered-projects">${json(projects)}</script>` +
-    (now ? `\n    <script type="application/json" id="prerendered-now">${json(now)}</script>` : ''),
+    (now ? `\n    <script type="application/json" id="prerendered-now">${json(now)}</script>` : '') +
+    statsScripts,
 );
 
 await writeFile(path.join(dist, 'index.html'), page);
@@ -95,7 +118,9 @@ for (const page of pageList) {
   }
   const file = path.join(dist, `${page.path.slice(1)}.html`);
   await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, withHead(page).replace('<div id="root"></div>', `<div id="root">${html}</div>`));
+  // /playground has the music and gaming cards too
+  const extra = page.path === '/playground' ? statsScripts : '';
+  await writeFile(file, withHead(page).replace('<div id="root"></div>', `<div id="root">${html}</div>${extra}`));
 }
 
 // Sitemap from the same list, so new notes and case studies appear in it
@@ -116,4 +141,4 @@ await writeFile(path.join(dist, 'admin', 'index.html'), shell);
 await writeFile(path.join(dist, '404.html'), shell);
 await rm(serverOut, { recursive: true, force: true });
 
-console.log(`prerender: homepage rendered (${(appHtml.length / 1024).toFixed(0)} KB, ${projects.length} projects, Now card ${now ? 'from API' : 'fallback'}; ${rendered}/${pageList.length} other pages, sitemap ${urls.length} URLs)`);
+console.log(`prerender: homepage rendered (${(appHtml.length / 1024).toFixed(0)} KB, ${projects.length} projects, Now card ${now ? 'from API' : 'fallback'}, music ${music ? 'snapshot' : 'none'}, gaming ${gaming ? 'snapshot' : 'none'}; ${rendered}/${pageList.length} other pages, sitemap ${urls.length} URLs)`);

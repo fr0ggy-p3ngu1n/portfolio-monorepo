@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { GamingStats, SteamAchievement, SteamGame, SteamProgress } from '@portfolio/shared';
 import type { Bindings } from '../index';
+import { sectionCache } from '../lib/edgeCache';
 
 // Matthew's gaming for the homepage and Playground cards: Steam through its
 // official Web API (STEAM_API_KEY secret, STEAM_ID var), plus links to Steam,
@@ -9,11 +10,12 @@ import type { Bindings } from '../index';
 // bot check, so they're linked, not read).
 //
 // Steam limits are per key, so this can run on the Worker. Each part is
-// cached at the edge (x-stored-at checked in code, like routes/music.ts):
-//   now playing + recent two weeks    90 s
-//   library, level, top games          6 h
-//   achievements in recent games       6 h
-//   cover art per game                 7 days
+// cached at the edge, stale-while-revalidate like routes/music.ts:
+//                                      fresh   stale limit
+//   now playing + recent two weeks     90 s    6 h
+//   library, level, top games          6 h     7 days
+//   achievements in recent games       6 h     7 days
+//   cover art per game                 7 days  30 days
 
 const BROWSER_TTL_SECONDS = 60;
 const ERROR_TTL_SECONDS = 120;
@@ -53,24 +55,9 @@ app.get('/', async (c) => {
     return c.json({ error: 'Gaming stats are unavailable right now' }, 502, { 'Cache-Control': `public, max-age=${ERROR_TTL_SECONDS}` });
   }
 
-  async function section<T>(name: string, ttlSeconds: number, build: () => Promise<T>): Promise<T> {
-    const cacheKey = new Request(`${origin}/api/gaming/_cache/${name}`, { method: 'GET' });
-    const hit = await cache.match(cacheKey);
-    const storedAt = Number(hit?.headers.get('x-stored-at'));
-    if (hit && storedAt && Date.now() - storedAt < ttlSeconds * 1000) return hit.json() as Promise<T>;
-    const value = await build();
-    c.executionCtx.waitUntil(cache.put(cacheKey, new Response(JSON.stringify(value), {
-      headers: { 'content-type': 'application/json', 'x-stored-at': String(Date.now()), 'cache-control': `public, max-age=${ttlSeconds}` },
-    })));
-    return value;
-  }
-
-  // A cached section's value if it's still fresh, without rebuilding it
-  async function peek<T>(name: string, ttlSeconds: number): Promise<T | null> {
-    const hit = await cache.match(new Request(`${origin}/api/gaming/_cache/${name}`, { method: 'GET' }));
-    const storedAt = Number(hit?.headers.get('x-stored-at'));
-    return hit && storedAt && Date.now() - storedAt < ttlSeconds * 1000 ? (hit.json() as Promise<T>) : null;
-  }
+  // Cached JSON sections, stale-while-revalidate (lib/edgeCache.ts)
+  const sections = sectionCache(c.executionCtx, origin, 'gaming');
+  const { section, peek } = sections;
 
   const steam = async <T>(path: string, params: Record<string, string> = {}): Promise<T> => {
     const qs = new URLSearchParams({ key, ...params });
@@ -82,7 +69,7 @@ app.get('/', async (c) => {
   // Header art: the classic address works for most games; newer releases use
   // per-version paths, which the store API reports. Cached a week per game.
   const artFor = (appid: number) =>
-    section(`art-${appid}`, 7 * 86400, async () => {
+    section(`art-${appid}`, 7 * 86400, 30 * 86400, async () => {
       const plain = `https://shared.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`;
       const head = await fetch(plain, { method: 'HEAD' }).catch(() => null);
       if (head?.ok) return plain;
@@ -107,7 +94,7 @@ app.get('/', async (c) => {
 
   try {
     const [live, library] = await Promise.all([
-      section('live', 90, async () => {
+      section('live', 90, 6 * 3600, async () => {
         const [summary, recent] = await Promise.all([
           steam<{ response?: { players?: { personaname?: string; profileurl?: string; timecreated?: number; gameid?: string; gameextrainfo?: string }[] } }>(
             '/ISteamUser/GetPlayerSummaries/v2/', { steamids: steamId }),
@@ -123,7 +110,7 @@ app.get('/', async (c) => {
           recent: await Promise.all((recent.response?.games ?? []).filter((g) => g.appid && g.name).slice(0, 6).map(toGame)),
         };
       }),
-      section('library', 6 * 3600, async () => {
+      section('library', 6 * 3600, 7 * 86400, async () => {
         const [owned, level] = await Promise.all([
           steam<{ response?: { game_count?: number; games?: OwnedGame[] } }>('/IPlayerService/GetOwnedGames/v1/', {
             steamid: steamId, include_appinfo: '1', include_played_free_games: '1',
@@ -149,7 +136,7 @@ app.get('/', async (c) => {
     const failures: string[] = [];
     type Achievements = { latest: SteamAchievement[]; progress: SteamProgress[] };
     const empty: Achievements = { latest: [], progress: [] };
-    const achievements = (await peek<Achievements>('achievements-failed', 600)) ?? await section('achievements-v3', 6 * 3600, async () => {
+    const achievements = (await peek<Achievements>('achievements-failed', 600)) ?? await section('achievements-v3', 6 * 3600, 7 * 86400, async () => {
       const games = live.recent.slice(0, 5);
       const perGame = await Promise.all(games.map(async (g) => {
         const [mine, schema] = await Promise.all([
@@ -185,7 +172,7 @@ app.get('/', async (c) => {
         latest: ok.flatMap((x) => x.unlocked).sort((a, b) => b.unlockedAt.localeCompare(a.unlockedAt)).slice(0, 6),
         progress: ok.map((x) => x.progress),
       };
-    }).catch(() => section('achievements-failed', 600, async () => empty));
+    }).catch(() => section('achievements-failed', 600, 600, async () => empty));
 
     const stats: GamingStats = {
       steam: {
@@ -212,8 +199,10 @@ app.get('/', async (c) => {
         profileUrl: 'https://psnprofiles.com/fr0ggy_p3ngu1n',
       },
       fetchedAt: new Date().toISOString(),
+      ...(sections.stale ? { stale: true } : {}),
     };
-    return c.json(stats, 200, { 'Cache-Control': `public, max-age=${BROWSER_TTL_SECONDS}` });
+    // A stale answer is re-asked for in a few seconds, so browsers mustn't keep it
+    return c.json(stats, 200, { 'Cache-Control': sections.stale ? 'no-store' : `public, max-age=${BROWSER_TTL_SECONDS}` });
   } catch (err) {
     console.error('gaming:', err instanceof Error ? err.message : err);
     c.executionCtx.waitUntil(cache.put(errorKey, new Response('1', { headers: { 'x-stored-at': String(Date.now()), 'cache-control': `public, max-age=${ERROR_TTL_SECONDS}` } })));
