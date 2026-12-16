@@ -42,8 +42,8 @@ const SKILLS: { category: string; icon: IconName; description: string; items: st
   {
     category: 'AI & Developer Tools',
     icon: 'sparkles',
-    description: 'I use AI tools every day: GitHub Copilot for completions and refactors in the editor, and Claude for architecture decisions, debugging hard problems and building features faster.',
-    items: ['GitHub Copilot', 'Claude (Anthropic)', 'ChatGPT', 'Prompt Engineering', 'AI-Assisted Development'],
+    description: 'I use AI tools every day: Claude and Claude Code for architecture decisions, debugging hard problems and building features faster.',
+    items: ['Claude (Anthropic)', 'Claude Code', 'ChatGPT', 'Prompt Engineering', 'AI-Assisted Development'],
   },
   {
     category: 'Collaboration & Process',
