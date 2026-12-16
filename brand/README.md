@@ -8,18 +8,18 @@ Use these files rather than redrawing the mark. Everything in `social/`, `banner
 
 | File | Use |
 | --- | --- |
-| `ms-mark.svg` | **Master.** Full-colour mark, transparent background. Works on dark and on white. |
+| `ms-mark.svg` | **Master.** Full-color mark, transparent background. Works on dark and on white. |
 | `ms-mark-white.svg` | All white, for photos or the pink→violet gradient. |
-| `ms-mark-ink.svg` | Single colour (ink), for print and the resume. |
+| `ms-mark-ink.svg` | Single color (ink), for print and the resume. |
 | `ms-icon.svg` | The mark on the ink rounded tile (app-style icon). |
 | `ms-icon-square.svg` | Same, full-bleed square, for places that apply their own rounding (iOS, Android). |
 | `*-1024.png`, `ms-icon-512.png` | PNG renders of the above. |
 
-The pads are hollow (no fill), so the mark sits on any background without a matching fill colour.
+The pads are hollow (no fill), so the mark sits on any background without a matching fill color.
 
 **Small sizes:** the mark holds up down to 16 px as an icon. Below about 24 px, use the tile (`ms-icon`) rather than the bare mark.
 
-**Please don't:** recolour the gradient, rotate or stretch the mark, separate the letters from the ring, add outlines or bevels, or put the full-colour mark on a busy photo (use the white version there).
+**Please don't:** recolor the gradient, rotate or stretch the mark, separate the letters from the ring, add outlines or bevels, or put the full-color mark on a busy photo (use the white version there).
 
 ## Favicons (`favicons/`)
 
@@ -27,7 +27,7 @@ The pads are hollow (no fill), so the mark sits on any background without a matc
 
 ## Profile pictures (`profile-pictures/`)
 
-1024×1024, full-bleed, sized so a circle crop never clips the ring: **dark** (default), **glow**, **gradient** (white mark on pink→violet), and **light**. Use the same one everywhere (GitHub, LinkedIn, Slack, Discord) so people recognise it.
+1024×1024, full-bleed, sized so a circle crop never clips the ring: **dark** (default), **glow**, **gradient** (white mark on pink→violet), and **light**. Use the same one everywhere (GitHub, LinkedIn, Slack, Discord) so people recognize it.
 
 ## Banners (`banners/`)
 
@@ -44,10 +44,10 @@ The pads are hollow (no fill), so the mark sits on any background without a matc
 ## Extras (`extras/`)
 
 - `wallpaper-mac-3456x2234.png`, `wallpaper-iphone-1290x2796.png`
-- `resume-mark-ink.svg` / `resume-mark-ink-256.png`: single-colour mark for the resume header
+- `resume-mark-ink.svg` / `resume-mark-ink-256.png`: single-color mark for the resume header
 - `gmail-signature.html`: open it, copy the boxed signature, paste into Gmail. Its logo (`ms-mark-email.png`) is hosted on matthewsullivan.dev.
 
-## Colours
+## Colors
 
 | Name | Hex | Use | Contrast |
 | --- | --- | --- | --- |
