@@ -118,8 +118,8 @@ for (const page of pageList) {
   }
   const file = path.join(dist, `${page.path.slice(1)}.html`);
   await mkdir(path.dirname(file), { recursive: true });
-  // /playground has the music and gaming cards too
-  const extra = page.path === '/playground' ? statsScripts : '';
+  // /playground has the music and gaming cards too; /uses shows Steam hours
+  const extra = page.path === '/playground' || page.path === '/uses' ? statsScripts : '';
   await writeFile(file, withHead(page).replace('<div id="root"></div>', `<div id="root">${html}</div>${extra}`));
 }
 
