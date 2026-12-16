@@ -2,6 +2,7 @@
 title: My server couldn't read Monkeytype. Your browser can.
 date: 2026-12-10
 summary: A public API that worked on my laptop returned 429 from Cloudflare. The fix was to stop using a server at all.
+topic: cloudflare
 tags: [cloudflare, apis, rate limits]
 ---
 

@@ -39,11 +39,24 @@ function readingMinutes(body: string) {
 
 // ─── Notes ───────────────────────────────────────────────────────────────────
 
+// Topics group the Notes page. Each note sets `topic:` in its front matter to
+// one of these ids; anything else falls under the last one.
+export const NOTE_TOPICS = [
+  { id: 'cloudflare', label: 'Cloudflare and caching', icon: 'cloud', blurb: 'Workers, caches, deploys, and the APIs behind this site.' },
+  { id: 'embedded', label: 'Embedded and WebAssembly', icon: 'chip', blurb: 'C, firmware habits, and code running where it usually can\'t.' },
+  { id: 'accessibility', label: 'Accessibility and AAC', icon: 'mic', blurb: 'Sprout, read aloud, and software that has to work every time.' },
+  { id: 'browsers', label: 'Browsers and media', icon: 'globe', blurb: 'Audio, embeds, and working with the browser\'s security rules.' },
+] as const;
+export type NoteTopic = (typeof NOTE_TOPICS)[number]['id'];
+const topicOf = (v: string): NoteTopic =>
+  (NOTE_TOPICS.find((t) => t.id === v)?.id ?? NOTE_TOPICS[NOTE_TOPICS.length - 1].id);
+
 export type Note = {
   slug: string;
   title: string;
   date: string; // YYYY-MM-DD
   summary: string;
+  topic: NoteTopic;
   tags: string[];
   minutes: number;
   html: string;
@@ -59,6 +72,7 @@ export const notes: Note[] = Object.entries(noteFiles)
       title: str(front, 'title'),
       date: str(front, 'date'),
       summary: str(front, 'summary'),
+      topic: topicOf(str(front, 'topic')),
       tags: list(front, 'tags'),
       minutes: readingMinutes(body),
       html: marked.parse(body, { async: false }) as string,

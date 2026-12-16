@@ -2,6 +2,7 @@
 title: Making a board fit any screen without moving a button
 date: 2026-12-10
 summary: In an AAC app, a button that moves is a bug. Here's how Sprout's board got cut off in landscape, and why the fix had to change size but never position.
+topic: accessibility
 tags: [flutter, accessibility, aac, sprout]
 ---
 

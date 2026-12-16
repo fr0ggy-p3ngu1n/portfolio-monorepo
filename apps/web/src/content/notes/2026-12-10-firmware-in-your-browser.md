@@ -2,6 +2,7 @@
 title: Firmware in your browser
 date: 2026-12-10
 summary: The LED panel on my Playground is driven by C written like microcontroller code, compiled to a 2.7 KB WebAssembly module. Here's why, and how it's built.
+topic: embedded
 tags: [webassembly, c, embedded]
 ---
 

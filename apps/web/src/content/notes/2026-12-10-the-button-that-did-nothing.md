@@ -2,6 +2,7 @@
 title: The button that did nothing
 date: 2026-12-10
 summary: Sprout v0.1.0 shipped with a setup screen you couldn't leave. Every test passed, because the tests made the same assumption as the bug.
+topic: accessibility
 tags: [flutter, riverpod, testing, sprout]
 ---
 

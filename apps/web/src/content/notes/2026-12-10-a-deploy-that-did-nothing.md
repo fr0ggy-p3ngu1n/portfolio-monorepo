@@ -2,6 +2,7 @@
 title: A deploy that silently did nothing for seven months
 date: 2026-12-10
 summary: Every push to ClearPath's website "deployed". None of them went live. The settings screen looked perfect the whole time.
+topic: cloudflare
 tags: [cloudflare pages, ci/cd, debugging]
 ---
 

@@ -2,6 +2,7 @@
 title: Audio-reactive visuals without the Web Audio API
 date: 2026-12-10
 summary: On Redacted Records, the logo pulses with the music. The obvious way to build that would have stopped playback on every locked iPhone.
+topic: browsers
 tags: [audio, ios, astro, redacted records]
 ---
 

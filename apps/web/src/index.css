@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* `light:` utilities for the light theme (ThemeContext puts .light on <html>) */
+@custom-variant light (&:where(html.light, html.light *));
+
 /* Brand type, self-hosted (variable fonts, latin subset). Inter: SIL OFL; JetBrains Mono: SIL OFL. */
 @font-face {
   font-family: 'Inter';

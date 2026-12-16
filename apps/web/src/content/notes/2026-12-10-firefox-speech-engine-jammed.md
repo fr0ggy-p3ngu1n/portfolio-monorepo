@@ -2,6 +2,7 @@
 title: Firefox's speech engine jammed, and only my browser could tell me why
 date: 2026-12-10
 summary: Read aloud on this site broke in one browser on one machine. Two fixes based on common advice failed before a small diagnostic found the real cause.
+topic: accessibility
 tags: [debugging, web speech api, firefox, accessibility]
 ---
 

@@ -2,6 +2,7 @@
 title: Cloudflare's cache ignored my max-age
 date: 2026-12-10
 summary: The GitHub activity card was supposed to refresh every five minutes. It refreshed every four hours, because the cache had its own idea of how long to keep things.
+topic: cloudflare
 tags: [cloudflare, caching, workers]
 ---
 
