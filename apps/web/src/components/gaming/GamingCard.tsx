@@ -1,12 +1,17 @@
 import type { SteamGame } from '@portfolio/shared';
 import { useGamingStats, fmtHours } from '../../lib/gaming';
-import { ago } from '../../lib/music';
+import { ago, useMusicStats } from '../../lib/music';
 import ArtTile from '../music/ArtTile';
 
 // Matthew's gaming: Steam live from the official API through /api/gaming
 // (playing now, last two weeks, most played, achievements), PlayStation as the
 // PSNProfiles trophy card, and links to Steam, Exophase and PSNProfiles. On
 // the homepage and the Playground; hidden if the API isn't configured.
+// Extras: the rarest achievement among recent unlocks, playtime by platform,
+// and what's on Last.fm while a game is running (shared music data).
+
+const PLATFORM_COLORS = ['bg-pink-500/80', 'bg-violet-400/80', 'bg-sky-400/80', 'bg-amber-400/80'];
+const pct = (n: number) => (n < 1 ? n.toFixed(1) : Math.round(n).toString());
 
 const Heading = ({ children }: { children: string }) => (
   <p className="text-xs font-medium uppercase tracking-wider text-tx-muted mb-2.5">{children}</p>
@@ -18,10 +23,15 @@ function Cover({ game, className }: { game: SteamGame; className: string }) {
 
 export default function GamingCard({ id }: { id?: string }) {
   const stats = useGamingStats();
+  const music = useMusicStats(); // same shared copy as the music card, no extra request
   if (stats === null) return null;
   const s = stats?.steam;
   const hero = s?.nowPlaying ?? s?.lastPlayed ?? null;
   const max2w = Math.max(0.1, ...(s?.recent.map((g) => g.hours2w ?? 0) ?? [0.1]));
+  const track = music?.recent[0];
+  const soundtrack = s?.nowPlaying && track?.nowPlaying ? track : null;
+  const platforms = s?.platforms ?? [];
+  const platformTotal = platforms.reduce((n, p) => n + p.hours, 0);
 
   return (
     <div id={id} className="glass rounded-2xl p-6 md:p-7 flex flex-col gap-6 min-w-0">
@@ -64,6 +74,11 @@ export default function GamingCard({ id }: { id?: string }) {
                 </p>
                 <p className="mt-0.5 font-semibold text-tx-primary truncate group-hover:text-tx-accent transition-colors">{hero.name}</p>
                 <p className="text-sm text-tx-secondary">{fmtHours(hero.hours)} hours total</p>
+                {soundtrack && (
+                  <p className="mt-1 text-xs text-tx-muted truncate">
+                    While listening to <span className="text-tx-secondary">{soundtrack.name}</span> by <span className="text-tx-secondary">{soundtrack.artist}</span>
+                  </p>
+                )}
               </div>
             </a>
           )}
@@ -117,6 +132,24 @@ export default function GamingCard({ id }: { id?: string }) {
               {/* Latest achievements */}
               {s.achievements.length > 0 && (
                 <div className="min-w-0">
+                  {s.rarest && (
+                    <div className="mb-5">
+                      <Heading>Rarest recent unlock</Heading>
+                      <div className="flex items-center gap-3 min-w-0 rounded-xl border border-violet-400/40 bg-violet-400/5 p-3">
+                        <ArtTile image={s.rarest.icon} name={s.rarest.name} className="w-11 h-11 rounded-md shrink-0 text-sm" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium text-tx-primary truncate" title={s.rarest.description}>{s.rarest.name}</span>
+                          <span className="block text-xs text-tx-muted truncate">{s.rarest.game}</span>
+                        </span>
+                        {s.rarest.percent != null && (
+                          <span className="shrink-0 text-right">
+                            <span className="block font-mono text-sm text-tx-accent">{pct(s.rarest.percent)}%</span>
+                            <span className="block text-[11px] text-tx-muted">of players</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
                   <Heading>Latest achievements</Heading>
                   <ul className="space-y-2.5">
                     {s.achievements.map((a) => (
@@ -152,6 +185,27 @@ export default function GamingCard({ id }: { id?: string }) {
                   </ul>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Playtime by platform */}
+          {platforms.length > 1 && platformTotal > 0 && (
+            <div className="min-w-0">
+              <Heading>Where I play</Heading>
+              <div className="flex h-2.5 rounded-full overflow-hidden bg-bd-primary/50 gap-0.5" role="img"
+                aria-label={platforms.map((p) => `${p.label} ${pct((p.hours / platformTotal) * 100)}%`).join(', ')}>
+                {platforms.map((p, i) => (
+                  <span key={p.label} className={`h-full ${PLATFORM_COLORS[i % PLATFORM_COLORS.length]}`} style={{ width: `${(p.hours / platformTotal) * 100}%` }} />
+                ))}
+              </div>
+              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-tx-secondary">
+                {platforms.map((p, i) => (
+                  <li key={p.label} className="flex items-center gap-1.5">
+                    <span className={`h-2 w-2 rounded-full ${PLATFORM_COLORS[i % PLATFORM_COLORS.length]}`} aria-hidden="true" />
+                    {p.label} <span className="font-mono text-tx-muted">{pct((p.hours / platformTotal) * 100)}% · {p.hours.toLocaleString('en-US')} h</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 

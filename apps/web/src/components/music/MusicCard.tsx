@@ -31,8 +31,8 @@ const Heading = ({ children }: { children: string }) => (
 
 export default function MusicCard({ id }: { id?: string }) {
   const [period, setPeriod] = useState<MusicPeriod>('1month');
-  // "Live" parts (now playing, recent, weekly, genres) don't depend on the
-  // range; the tops do. Both come back in one response per range.
+  // "Live" parts (now playing, recent, weekly) don't depend on the range; the
+  // tops and genres do. Both come back in one response per range.
   const stats = useMusicStats(period);
   const [shown, setShown] = useState(stats);
   if (stats && stats !== shown) setShown(stats);
@@ -86,18 +86,6 @@ export default function MusicCard({ id }: { id?: string }) {
             </a>
           )}
 
-          {/* Genres */}
-          {data.genres.length > 0 && (
-            <div>
-              <Heading>What I listen to</Heading>
-              <div className="flex flex-wrap gap-1.5">
-                {data.genres.map((g) => (
-                  <span key={g} className="tag text-xs text-tx-primary px-2.5 py-1 rounded-full capitalize">{g}</span>
-                ))}
-              </div>
-            </div>
-          )}
-
           {/* Time range */}
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1 rounded-lg border border-bd-primary p-0.5 text-xs" role="group" aria-label="Time range">
@@ -115,6 +103,18 @@ export default function MusicCard({ id }: { id?: string }) {
             </div>
             {loadingRange && <span className="text-xs text-tx-muted">Loading…</span>}
           </div>
+
+          {/* Genres for the chosen range (tags of its top artists) */}
+          {data.genres.length > 0 && (
+            <div className={`transition-opacity ${loadingRange ? 'opacity-50' : ''}`}>
+              <Heading>{`Top genres, ${noun}`}</Heading>
+              <div className="flex flex-wrap gap-1.5">
+                {data.genres.map((g) => (
+                  <span key={g} className="tag text-xs text-tx-primary px-2.5 py-1 rounded-full capitalize">{g}</span>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className={`grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-6 transition-opacity ${loadingRange ? 'opacity-50' : ''}`}>
             {/* Top albums grid */}

@@ -19,6 +19,7 @@ export type SteamAchievement = {
   description: string;
   icon: string | null;
   unlockedAt: string; // ISO
+  percent?: number; // share of all players who have it (rarest only)
 };
 
 export type SteamProgress = { appid: number; game: string; achieved: number; total: number };
@@ -37,6 +38,8 @@ export type GamingStats = {
     totalHours: number;
     achievements: SteamAchievement[]; // latest unlocks across recent games
     progress: SteamProgress[]; // achievement progress in recent games
+    rarest: SteamAchievement | null; // lowest global unlock % among recent games' unlocks
+    platforms: { label: string; hours: number }[]; // playtime by platform (Steam tracks this since ~2018)
   };
   links: { label: string; url: string }[];
   playstation: { cardImage: string; profileUrl: string };

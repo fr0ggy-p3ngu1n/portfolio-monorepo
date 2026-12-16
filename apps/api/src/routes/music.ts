@@ -25,7 +25,7 @@ import { sectionCache } from '../lib/edgeCache';
 //   now playing + recent + profile     90 s    6 h
 //   top artists / albums / tracks      1 h     7 days   (per period)
 //   plays per week (12 weeks)          1 h     7 days
-//   genres (tags of top artists)       24 h    30 days
+//   genres: tags per top artist         7 days  30 days  (weighted per period on each request)
 
 const BROWSER_TTL_SECONDS = 60;
 const ERROR_TTL_SECONDS = 120;
@@ -175,22 +175,25 @@ app.get('/', async (c) => {
       }),
     ]);
 
-    // Genres from the top artists of the last 12 months, weighted by plays
-    const genres = await section(`genres`, 86400, 30 * 86400, async () => {
-      const artists = await topArtistsFor('12month', 8);
-      const weights = new Map<string, number>();
-      await Promise.all(
-        artists.map(async (a) => {
-          const r = await call<{ toptags?: { tag?: { name?: string; count?: number }[] } }>('artist.gettoptags', { artist: a.name }).catch(() => null);
-          for (const t of (r?.toptags?.tag ?? []).slice(0, 5)) {
-            const tag = text(t.name, 40).toLowerCase().trim();
-            if (!tag || JUNK_TAGS.test(tag)) continue;
-            weights.set(tag, (weights.get(tag) ?? 0) + a.plays * (int(t.count) / 100 || 0.01));
-          }
-        }),
-      );
-      return [...weights.entries()].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([tag]) => tag);
-    }).catch(() => [] as string[]);
+    // Genres for the chosen period: tags of its top artists, weighted by plays,
+    // so they follow the range picker and move as listening changes. An
+    // artist's tags barely change, so they're cached a week per artist and the
+    // weighting is redone on every request from the (hourly) tops.
+    type Tag = { tag: string; weight: number };
+    const tagsFor = (artist: string) =>
+      section(`tags-${encodeURIComponent(artist.toLowerCase()).slice(0, 200)}`, 7 * 86400, 30 * 86400, async () => {
+        const r = await call<{ toptags?: { tag?: { name?: string; count?: number }[] } }>('artist.gettoptags', { artist });
+        return (r.toptags?.tag ?? []).slice(0, 5)
+          .map((t): Tag => ({ tag: text(t.name, 40).toLowerCase().trim(), weight: int(t.count) / 100 || 0.01 }))
+          .filter((t) => t.tag && !JUNK_TAGS.test(t.tag));
+      }).catch(() => [] as Tag[]);
+    const weights = new Map<string, number>();
+    await Promise.all(
+      tops.topArtists.map(async (a) => {
+        for (const t of await tagsFor(a.name)) weights.set(t.tag, (weights.get(t.tag) ?? 0) + a.plays * t.weight);
+      }),
+    );
+    const genres = [...weights.entries()].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([tag]) => tag);
 
     const stats: MusicStats = { user, ...live, period, ...tops, weekly, genres, fetchedAt: new Date().toISOString(), ...(sections.stale ? { stale: true } : {}) };
     // A stale answer is re-asked for in a few seconds, so browsers mustn't keep it

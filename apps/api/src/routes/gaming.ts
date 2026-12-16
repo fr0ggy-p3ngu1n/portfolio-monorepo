@@ -34,7 +34,10 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >=
 const hours = (minutes: unknown) => Math.round((num(minutes) / 60) * 10) / 10;
 const iso = (seconds: unknown) => (num(seconds) > 0 ? new Date(num(seconds) * 1000).toISOString() : null);
 
-type OwnedGame = { appid?: number; name?: string; playtime_forever?: number; playtime_2weeks?: number; rtime_last_played?: number };
+type OwnedGame = {
+  appid?: number; name?: string; playtime_forever?: number; playtime_2weeks?: number; rtime_last_played?: number;
+  playtime_windows_forever?: number; playtime_mac_forever?: number; playtime_linux_forever?: number; playtime_deck_forever?: number;
+};
 
 const app = new Hono<{ Bindings: Bindings }>();
 
@@ -123,7 +126,7 @@ app.get('/', async (c) => {
           lastPlayed: newest && num(newest.rtime_last_played) ? await toGame(newest) : null,
         };
       }),
-      section('library', 6 * 3600, 7 * 86400, async () => {
+      section('library-v2', 6 * 3600, 7 * 86400, async () => {
         const [owned, level] = await Promise.all([
           steam<{ response?: { game_count?: number; games?: OwnedGame[] } }>('/IPlayerService/GetOwnedGames/v1/', {
             steamid: steamId, include_appinfo: '1', include_played_free_games: '1',
@@ -133,7 +136,18 @@ app.get('/', async (c) => {
         const games = (owned.response?.games ?? []).filter((g) => g.appid && g.name);
         const byHours = [...games].sort((a, b) => num(b.playtime_forever) - num(a.playtime_forever));
         const last = games.reduce<OwnedGame | null>((best, g) => (num(g.rtime_last_played) > num(best?.rtime_last_played) ? g : best), null);
+        // Playtime by platform. Deck time is also counted as Linux, so Linux
+        // here is only what wasn't on a Deck.
+        const sum = (k: keyof OwnedGame) => Math.round(games.reduce((s, g) => s + num(g[k]), 0) / 60);
+        const deck = sum('playtime_deck_forever');
+        const platforms = [
+          { label: 'Windows', hours: sum('playtime_windows_forever') },
+          { label: 'Steam Deck', hours: deck },
+          { label: 'Mac', hours: sum('playtime_mac_forever') },
+          { label: 'Linux', hours: Math.max(0, sum('playtime_linux_forever') - deck) },
+        ].filter((p) => p.hours > 0).sort((a, b) => b.hours - a.hours);
         return {
+          platforms,
           gamesOwned: num(owned.response?.game_count) || games.length,
           totalHours: Math.round(games.reduce((s, g) => s + num(g.playtime_forever), 0) / 60),
           level: level?.response?.player_level ?? null,
@@ -147,19 +161,24 @@ app.get('/', async (c) => {
     // If every game's request failed, cache that briefly (10 min) rather than
     // caching an empty list for 6 h, and log why
     const failures: string[] = [];
-    type Achievements = { latest: SteamAchievement[]; progress: SteamProgress[] };
-    const empty: Achievements = { latest: [], progress: [] };
-    const achievements = (await peek<Achievements>('achievements-failed', 600)) ?? await section('achievements-v3', 6 * 3600, 7 * 86400, async () => {
+    type Achievements = { latest: SteamAchievement[]; progress: SteamProgress[]; rarest: SteamAchievement | null };
+    const empty: Achievements = { latest: [], progress: [], rarest: null };
+    const achievements = (await peek<Achievements>('achievements-failed', 600)) ?? await section('achievements-v4', 6 * 3600, 7 * 86400, async () => {
       const games = live.recent.slice(0, 5);
       const perGame = await Promise.all(games.map(async (g) => {
-        const [mine, schema] = await Promise.all([
+        const [mine, schema, global] = await Promise.all([
           steam<{ playerstats?: { achievements?: { apiname?: string; achieved?: number; unlocktime?: number; name?: string; description?: string }[] } }>(
             '/ISteamUserStats/GetPlayerAchievements/v1/', { steamid: steamId, appid: String(g.appid), l: 'english' })
             .catch((err) => { failures.push(`${g.appid}: ${err instanceof Error ? err.message : err}`); return null; }),
           steam<{ game?: { availableGameStats?: { achievements?: { name?: string; displayName?: string; description?: string; icon?: string }[] } } }>(
             '/ISteamUserStats/GetSchemaForGame/v2/', { appid: String(g.appid), l: 'english' })
             .catch((err) => { failures.push(`${g.appid} schema: ${err instanceof Error ? err.message : err}`); return null; }),
+          // Share of all players with each achievement, for "rarest unlock"; optional
+          steam<{ achievementpercentages?: { achievements?: { name?: string; percent?: string | number }[] } }>(
+            '/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/', { gameid: String(g.appid) })
+            .catch(() => null),
         ]);
+        const percents = new Map((global?.achievementpercentages?.achievements ?? []).map((a) => [a.name, Number(a.percent)]));
         const list = mine?.playerstats?.achievements ?? [];
         if (!list.length) return null;
         const icons = new Map((schema?.game?.availableGameStats?.achievements ?? []).map((a) => [a.name, a]));
@@ -173,6 +192,7 @@ app.get('/', async (c) => {
             description: text(a.description || s?.description, 200),
             icon,
             unlockedAt: iso(a.unlocktime)!,
+            ...(Number.isFinite(percents.get(a.apiname)) ? { percent: Math.round(percents.get(a.apiname)! * 10) / 10 } : {}),
           };
         });
         const progress: SteamProgress = { appid: g.appid, game: g.name, achieved: list.filter((a) => a.achieved).length, total: list.length };
@@ -181,9 +201,13 @@ app.get('/', async (c) => {
       const ok = perGame.filter((x): x is NonNullable<typeof x> => !!x);
       if (failures.length) console.error('gaming achievements:', failures.join(' | '));
       if (!ok.length && failures.length) throw new Error('achievements unavailable');
+      const all = ok.flatMap((x) => x.unlocked);
+      const rarest = all.filter((a) => a.percent != null).sort((a, b) => a.percent! - b.percent!)[0] ?? null;
       return {
-        latest: ok.flatMap((x) => x.unlocked).sort((a, b) => b.unlockedAt.localeCompare(a.unlockedAt)).slice(0, 6),
+        // percent is only shown on the rarest one
+        latest: [...all].sort((a, b) => b.unlockedAt.localeCompare(a.unlockedAt)).slice(0, 6).map(({ percent: _p, ...a }) => a),
         progress: ok.map((x) => x.progress),
+        rarest,
       };
     }).catch(() => section('achievements-failed', 600, 600, async () => empty));
 
@@ -202,6 +226,8 @@ app.get('/', async (c) => {
         totalHours: library.totalHours,
         achievements: achievements.latest,
         progress: achievements.progress,
+        rarest: achievements.rarest ?? null,
+        platforms: library.platforms ?? [],
       },
       links: [
         { label: 'Steam', url: live.profileUrl },
