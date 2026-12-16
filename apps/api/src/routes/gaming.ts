@@ -94,7 +94,7 @@ app.get('/', async (c) => {
 
   try {
     const [live, library] = await Promise.all([
-      section('live', 90, 6 * 3600, async () => {
+      section('live-v2', 90, 6 * 3600, async () => {
         const [summary, recent] = await Promise.all([
           steam<{ response?: { players?: { personaname?: string; profileurl?: string; timecreated?: number; gameid?: string; gameextrainfo?: string }[] } }>(
             '/ISteamUser/GetPlayerSummaries/v2/', { steamids: steamId }),
@@ -102,12 +102,25 @@ app.get('/', async (c) => {
         ]);
         const p = summary.response?.players?.[0] ?? {};
         const nowId = Number(p.gameid);
+        const recentGames = (recent.response?.games ?? []).filter((g) => g.appid && g.name).slice(0, 6);
+        // GetRecentlyPlayedGames has no last-played time; GetOwnedGames does,
+        // and filtered to these few games it's a small call. This keeps "last
+        // played" as fresh as the rest of this section (the library is 6 h).
+        const times = recentGames.length
+          ? await steam<{ response?: { games?: OwnedGame[] } }>('/IPlayerService/GetOwnedGames/v1/', {
+              input_json: JSON.stringify({ steamid: steamId, include_played_free_games: true, appids_filter: recentGames.map((g) => num(g.appid)) }),
+            }).catch(() => null)
+          : null;
+        const rtime = new Map((times?.response?.games ?? []).map((g) => [num(g.appid), g.rtime_last_played]));
+        const withTimes = recentGames.map((g) => ({ ...g, rtime_last_played: rtime.get(num(g.appid)) ?? g.rtime_last_played }));
+        const newest = withTimes.reduce<OwnedGame | null>((best, g) => (num(g.rtime_last_played) > num(best?.rtime_last_played) ? g : best), null);
         return {
           name: text(p.personaname) || 'fr0ggy_p3ngu1n',
           profileUrl: /^https:\/\/steamcommunity\.com\//.test(text(p.profileurl, 300)) ? text(p.profileurl, 300) : `https://steamcommunity.com/profiles/${steamId}/`,
           since: iso(p.timecreated),
           nowPlaying: nowId && p.gameextrainfo ? await toGame({ appid: nowId, name: p.gameextrainfo }) : null,
-          recent: await Promise.all((recent.response?.games ?? []).filter((g) => g.appid && g.name).slice(0, 6).map(toGame)),
+          recent: await Promise.all(withTimes.map(toGame)),
+          lastPlayed: newest && num(newest.rtime_last_played) ? await toGame(newest) : null,
         };
       }),
       section('library', 6 * 3600, 7 * 86400, async () => {
@@ -181,7 +194,8 @@ app.get('/', async (c) => {
         level: library.level,
         since: live.since,
         nowPlaying: live.nowPlaying,
-        lastPlayed: library.lastPlayed,
+        // Older cached live copies have no lastPlayed; the library's is up to 6 h old
+        lastPlayed: live.lastPlayed ?? library.lastPlayed,
         recent: live.recent,
         top: library.top,
         gamesOwned: library.gamesOwned,
