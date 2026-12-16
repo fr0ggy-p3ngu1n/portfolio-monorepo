@@ -60,7 +60,6 @@ const GROUPS: Group[] = [
       { name: 'Android Studio', note: 'Android builds and emulators for Sprout' },
       { name: 'iTerm2', note: 'Terminal', href: 'https://iterm2.com' },
       { name: 'Claude Code', note: 'For architecture questions, debugging hard problems and building features faster', href: 'https://claude.com/claude-code' },
-      { name: 'GitHub Copilot', note: 'Completions and refactors in the editor', href: 'https://github.com/features/copilot' },
       { name: 'Xcode', note: 'iOS and macOS builds for Sprout' },
       { name: 'Firefox and Chrome', note: 'Firefox day to day; Chrome for building ClearPath' },
     ],
