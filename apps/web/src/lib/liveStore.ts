@@ -4,15 +4,20 @@ import { useEffect, useState } from 'react';
 // per key per page, used by every component that asks for it:
 //   - starts from the copy baked into the page at build time (if any), so the
 //     first paint has real numbers, then fetches a fresh one straight away;
-//   - refetches every minute while the tab is visible, and as soon as the tab
-//     comes back into view or the connection returns;
+//   - refetches every minute (or at the store's own pace) while the tab is
+//     visible, and as soon as the tab comes back into view or the connection
+//     returns;
 //   - if the API answers with an expired copy (`stale: true`, it's building a
 //     new one in the background), asks again a few seconds later;
 //   - keeps showing the last good answer if a refresh fails.
-const REFRESH_MS = 60_000;
 const STALE_RETRY_MS = 4_000;
 const STALE_RETRIES = 3;
-const REVISIT_MS = 20_000; // refetch on tab focus if the copy is older than this
+
+type Options<K, T> = {
+  refreshMs?: number; // how often to refetch while visible (default 60 s)
+  revisitMs?: number; // refetch on tab focus if the copy is older than this (default 20 s)
+  fetcher?: (key: K) => Promise<T | null>; // instead of fetching urlFor(key) as JSON
+};
 
 type Listener<T> = (v: T | null) => void;
 type Entry<T> = {
@@ -23,10 +28,12 @@ type Entry<T> = {
   listeners: Set<Listener<T>>;
 };
 
-export function createLiveStore<K extends string, T extends { stale?: boolean }>(
+export function createLiveStore<K extends string, T extends object>(
   urlFor: (key: K) => string,
   seedFor: (key: K) => T | null,
+  { refreshMs = 60_000, revisitMs = 20_000, fetcher }: Options<K, T> = {},
 ) {
+  const load = fetcher ?? ((k: K) => fetch(urlFor(k), { cache: 'no-store' }).then((r) => (r.ok ? (r.json() as Promise<T>) : null)));
   const entries = new Map<K, Entry<T>>();
   let timer: ReturnType<typeof setInterval> | null = null;
   let watching = false;
@@ -39,8 +46,7 @@ export function createLiveStore<K extends string, T extends { stale?: boolean }>
 
   function refresh(k: K) {
     const e = entry(k);
-    e.inFlight ??= fetch(urlFor(k), { cache: 'no-store' })
-      .then((r) => (r.ok ? (r.json() as Promise<T>) : null))
+    e.inFlight ??= load(k)
       .catch(() => null)
       .then((v) => {
         if (v) {
@@ -50,7 +56,7 @@ export function createLiveStore<K extends string, T extends { stale?: boolean }>
           e.value = null;
         }
         e.listeners.forEach((l) => l(e.value ?? null));
-        if (v?.stale && e.staleRetries < STALE_RETRIES) {
+        if (v && (v as { stale?: boolean }).stale && e.staleRetries < STALE_RETRIES) {
           e.staleRetries++;
           setTimeout(() => e.listeners.size && refresh(k), STALE_RETRY_MS);
         } else if (v) {
@@ -68,14 +74,14 @@ export function createLiveStore<K extends string, T extends { stale?: boolean }>
     for (const [k, e] of active()) if (Date.now() - e.fetchedAt >= olderThan) refresh(k);
   };
   const onVisible = () => {
-    if (document.visibilityState === 'visible') refreshActive(REVISIT_MS);
+    if (document.visibilityState === 'visible') refreshActive(revisitMs);
   };
   const onOnline = () => refreshActive();
 
   function start() {
     timer ??= setInterval(() => {
       if (document.visibilityState === 'visible') refreshActive();
-    }, REFRESH_MS);
+    }, refreshMs);
     if (!watching) {
       document.addEventListener('visibilitychange', onVisible);
       window.addEventListener('online', onOnline);

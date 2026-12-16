@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
 import type { TypingBest, TypingRank, TypingStats } from '@portfolio/shared';
+import { createLiveStore } from './liveStore';
 
 // Matthew's public Monkeytype profile, fetched from the visitor's browser and
 // trimmed to what the site shows. Monkeytype rate-limits per IP (100 profile
@@ -84,35 +84,26 @@ export function toTypingStats(p: RawProfile): TypingStats {
   };
 }
 
-// One request per page, shared by the Playground card and the Gamer card in
-// About. A failure isn't remembered, so the next mount retries.
-let pending: Promise<TypingStats | null> | null = null;
-
-export function loadTypingStats(): Promise<TypingStats | null> {
-  pending ??= fetch(`https://api.monkeytype.com/users/${USERNAME}/profile`, {
-    headers: { Accept: 'application/json' },
-  })
+// One shared copy per page for the Playground card and the Gamer card in
+// About, kept current without a reload (lib/liveStore.ts). Monkeytype allows
+// 100 profile requests an hour per visitor IP, so this refreshes every 5 min
+// while the tab is visible (and on tab return if older than 2 min), not every
+// minute like the cards on our own API. A failed load is retried on the next
+// tick instead of leaving the card "unavailable" until a reload.
+const fetchProfile = () =>
+  fetch(`https://api.monkeytype.com/users/${USERNAME}/profile`, { headers: { Accept: 'application/json' }, cache: 'no-store' })
     .then((r) => (r.ok ? (r.json() as Promise<{ data?: RawProfile }>) : null))
-    .then((body) => (body?.data ? toTypingStats(body.data) : null))
-    .catch(() => null)
-    .then((stats) => {
-      if (!stats) pending = null;
-      return stats;
-    });
-  return pending;
-}
+    .then((body) => (body?.data ? toTypingStats(body.data) : null));
+
+const useLiveTyping = createLiveStore<'profile', TypingStats>(() => '', () => null, {
+  refreshMs: 5 * 60_000,
+  revisitMs: 2 * 60_000,
+  fetcher: fetchProfile,
+});
 
 /** undefined while loading, null if unavailable */
 export function useTypingStats(): TypingStats | null | undefined {
-  const [stats, setStats] = useState<TypingStats | null | undefined>(undefined);
-  useEffect(() => {
-    let live = true;
-    loadTypingStats().then((s) => live && setStats(s));
-    return () => {
-      live = false;
-    };
-  }, []);
-  return stats;
+  return useLiveTyping('profile');
 }
 
 /** The fastest personal best across every time and word test */

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { TypingBest } from '@portfolio/shared';
 import { useTypingStats, topBest, topPercent } from '../../lib/typing';
 
@@ -30,17 +30,35 @@ function BestTile({ label, best, highlight }: { label: string; best: TypingBest;
   );
 }
 
-// Same look as the GitHub grid: quartile shading, one column per week
+// Same look as the GitHub grid: quartile shading, one column per week, rows
+// Sunday to Saturday. Days are UTC (Monkeytype's days), and `days` ends today.
+type Cell = { n: number; date: string } | null; // null = padding before the first day / after today
+
 function ActivityHeatmap({ days }: { days: number[] }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  // Start at the most recent weeks when the grid is wider than the screen
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth;
+  }, [days]);
+
   const active = days.filter((n) => n > 0).sort((a, b) => a - b);
   const q = (f: number) => active[Math.min(active.length - 1, Math.floor(f * active.length))] ?? 1;
   const cuts = [q(0.25), q(0.5), q(0.75)];
   const level = (n: number) => (n === 0 ? 0 : n <= cuts[0] ? 1 : n <= cuts[1] ? 2 : n <= cuts[2] ? 3 : 4);
-  const weeks: number[][] = [];
-  for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
+
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const cells: Cell[] = days.map((n, i) => {
+    const d = new Date(today.getTime() - (days.length - 1 - i) * 86_400_000);
+    return { n, date: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) };
+  });
+  const lead = (today.getUTCDay() - ((days.length - 1) % 7) + 7) % 7; // weekday of the first day
+  const padded: Cell[] = [...new Array(lead).fill(null), ...cells, ...new Array(6 - today.getUTCDay()).fill(null)];
+  const weeks: Cell[][] = [];
+  for (let i = 0; i < padded.length; i += 7) weeks.push(padded.slice(i, i + 7));
   const total = days.reduce((a, b) => a + b, 0);
   return (
-    <div className="overflow-x-auto pb-1" tabIndex={0} aria-label="Typing tests per day, scrollable">
+    <div ref={scroller} className="overflow-x-auto pb-1" tabIndex={0} aria-label="Typing tests per day, scrollable">
       <div
         className="grid grid-flow-col gap-[3px] min-w-[600px]"
         style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(9px, 1fr))` }}
@@ -49,9 +67,13 @@ function ActivityHeatmap({ days }: { days: number[] }) {
       >
         {weeks.map((week, w) => (
           <div key={w} className="grid grid-rows-7 gap-[3px] content-start">
-            {week.map((n, d) => (
-              <span key={d} className={`block aspect-square w-full rounded-[3px] ${LEVELS[level(n)]}`} />
-            ))}
+            {week.map((c, d) =>
+              c ? (
+                <span key={d} title={`${c.n} ${c.n === 1 ? 'test' : 'tests'} on ${c.date}`} className={`block aspect-square w-full rounded-[3px] ${LEVELS[level(c.n)]}`} />
+              ) : (
+                <span key={d} className="block aspect-square w-full" aria-hidden="true" />
+              ),
+            )}
           </div>
         ))}
       </div>
