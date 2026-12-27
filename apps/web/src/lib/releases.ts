@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { createLiveStore } from './liveStore';
 
 // Latest GitHub release for a repo ("owner/name"), fetched from the visitor's
 // browser: GitHub's unauthenticated limit is 60 requests an hour per IP, which
 // a Worker's shared egress IPs would blow through (see lib/typing.ts).
-// One request per repo per page, shared by every component that asks.
+// One copy per repo per page, shared by every component that asks, and
+// rechecked every 30 minutes without a reload (liveStore.ts).
 export type Release = { tag: string; date: string; url: string };
 
 const cache = new Map<string, Promise<Release | null>>();
@@ -28,17 +29,17 @@ export function loadRelease(repo: string): Promise<Release | null> {
   return p;
 }
 
+const useLiveRelease = createLiveStore<string, Release>(() => '', () => null, {
+  refreshMs: 30 * 60_000,
+  revisitMs: 15 * 60_000,
+  fetcher: (repo) => {
+    cache.delete(repo); // the module cache is only for one-off callers
+    return loadRelease(repo);
+  },
+});
+
 export function useLatestRelease(repo: string | null | undefined): Release | null {
-  const [release, setRelease] = useState<Release | null>(null);
-  useEffect(() => {
-    if (!repo) return;
-    let live = true;
-    loadRelease(repo).then((r) => live && setRelease(r));
-    return () => {
-      live = false;
-    };
-  }, [repo]);
-  return release;
+  return useLiveRelease(repo || '') ?? null;
 }
 
 export const releaseDate = (iso: string) =>

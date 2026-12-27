@@ -1,6 +1,6 @@
 import { useState, useEffect, memo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { api } from '../../lib/api';
+import { createLiveStore } from '../../lib/liveStore';
 import type { Project } from '@portfolio/shared';
 import { useTilt } from '../../hooks/useTilt';
 import { prerenderedProjects } from '../../lib/prerendered';
@@ -228,9 +228,17 @@ const ProjectCard = memo(function ProjectCard({ project, index, onSelect, onWiza
   );
 });
 
+// Projects are D1 rows edited in /admin; refreshed every 5 min, no reload needed
+const useLiveProjects = createLiveStore<'all', Project[]>(
+  () => `${import.meta.env.VITE_API_URL ?? ''}/api/projects`,
+  () => prerenderedProjects(),
+  { refreshMs: 5 * 60_000, revisitMs: 2 * 60_000 },
+);
+
 export default function Projects() {
-  const [projects, setProjects]   = useState<Project[]>(() => prerenderedProjects() ?? []);
-  const [loading, setLoading]     = useState(() => projects.length === 0);
+  const live = useLiveProjects('all');
+  const projects = live ?? [];
+  const loading = live === undefined;
   const [selected, setSelected]   = useState<Project | null>(null);
 
   // Easter Egg J — invisible wizard modal
@@ -247,13 +255,6 @@ export default function Projects() {
   const featured = projects.filter((p) => p.url || p.repoUrl);
   const earlier  = projects.filter((p) => !p.url && !p.repoUrl);
 
-  useEffect(() => {
-    api
-      .get<Project[]>('/api/projects')
-      .then(setProjects)
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, []);
 
   return (
     <section id="projects" className="py-20 bg-bg-surface">

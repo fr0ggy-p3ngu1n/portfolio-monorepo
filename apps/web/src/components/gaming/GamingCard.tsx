@@ -2,6 +2,7 @@ import type { SteamGame } from '@portfolio/shared';
 import { useGamingStats, fmtHours } from '../../lib/gaming';
 import { ago, useMusicStats } from '../../lib/music';
 import ArtTile from '../music/ArtTile';
+import { useTick } from '../../hooks/useTick';
 
 // Matthew's gaming: Steam live from the official API through /api/gaming
 // (playing now, last two weeks, most played, achievements), PlayStation as the
@@ -24,6 +25,7 @@ function Cover({ game, className }: { game: SteamGame; className: string }) {
 export default function GamingCard({ id }: { id?: string }) {
   const stats = useGamingStats();
   const music = useMusicStats(); // same shared copy as the music card, no extra request
+  useTick();
   if (stats === null) return null;
   const s = stats?.steam;
   const hero = s?.nowPlaying ?? s?.lastPlayed ?? null;

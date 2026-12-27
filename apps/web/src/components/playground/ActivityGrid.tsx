@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useTick } from '../../hooks/useTick';
 import { useActivity, thresholds, level, ago, LEVELS, commitHref, shortRepo, GITHUB_PROFILE } from '../../lib/activity';
 
 // GitHub contribution calendar + latest commits across all public repos
@@ -8,6 +9,7 @@ const fmt = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en
 
 export default function ActivityGrid() {
   const { data, missing } = useActivity();
+  useTick();
   const scroller = useRef<HTMLDivElement>(null);
 
   // Start at the most recent weeks when the grid is wider than the screen

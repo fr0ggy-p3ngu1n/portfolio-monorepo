@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
+import { useTick } from '../../hooks/useTick';
 import { useActivity, thresholds, level, ago, LEVELS, commitHref, shortRepo, streak, GITHUB_PROFILE } from '../../lib/activity';
 
 // A short GitHub band between Experience and Projects: the last 4 months of
@@ -11,6 +12,7 @@ const COMMITS = 3;
 
 export default function Shipping() {
   const { data, missing } = useActivity();
+  useTick(); // keeps the "x min ago" labels current
   if (missing) return null;
 
   const weeks = data?.weeks.slice(-WEEKS) ?? [];

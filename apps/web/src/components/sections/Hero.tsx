@@ -3,7 +3,8 @@ import { motion } from 'framer-motion';
 import { smoothScrollTo } from '../../lib/smoothScroll';
 import type { NowData, NowItem } from '@portfolio/shared';
 import Portrait from '../Portrait';
-import { api, RESUME_URL } from '../../lib/api';
+import { RESUME_URL } from '../../lib/api';
+import { createLiveStore } from '../../lib/liveStore';
 import { prerenderedNow } from '../../lib/prerendered';
 import { nowMonth } from '../../lib/nowMonth';
 
@@ -33,12 +34,15 @@ const HERO_STATS = [
   { value: '57x', label: 'faster API (18s → 316ms)' },
 ];
 
-function NowCard() {
-  const [now, setNow] = useState<NowData>(() => prerenderedNow() ?? FALLBACK_NOW);
+// Edited in /admin; picked up within a couple of minutes, no reload needed
+const useLiveNow = createLiveStore<'now', NowData>(
+  () => `${import.meta.env.VITE_API_URL ?? ''}/api/now`,
+  () => prerenderedNow(),
+  { refreshMs: 2 * 60_000, revisitMs: 60_000 },
+);
 
-  useEffect(() => {
-    api.get<NowData>('/api/now').then(setNow).catch(() => {});
-  }, []);
+function NowCard() {
+  const now = useLiveNow('now') ?? FALLBACK_NOW;
 
   return (
     <motion.aside

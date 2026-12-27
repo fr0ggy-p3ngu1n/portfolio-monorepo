@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { MusicPeriod } from '@portfolio/shared';
 import { useMusicStats, ago, playsPerDay } from '../../lib/music';
 import ArtTile from './ArtTile';
+import { useTick } from '../../hooks/useTick';
 
 // Matthew's listening, live from Last.fm through /api/music: now playing,
 // genres, top albums / artists / tracks for a chosen time range, recent
@@ -31,6 +32,7 @@ const Heading = ({ children }: { children: string }) => (
 
 export default function MusicCard({ id }: { id?: string }) {
   const [period, setPeriod] = useState<MusicPeriod>('1month');
+  useTick(); // keeps the "x min ago" labels current
   // "Live" parts (now playing, recent, weekly) don't depend on the range; the
   // tops and genres do. Both come back in one response per range.
   const stats = useMusicStats(period);

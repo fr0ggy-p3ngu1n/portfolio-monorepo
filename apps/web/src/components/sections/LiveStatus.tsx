@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
+import { createLiveStore } from '../../lib/liveStore';
+import { useTick } from '../../hooks/useTick';
 
 // "This site, right now": numbers measured as the page loads, from the API
 // Worker (/api/status) and this browser. Nothing here is hard-coded.
@@ -39,6 +41,15 @@ async function latestRuns(): Promise<Run[]> {
   return workflow_runs.filter((r) => !seen.has(r.name) && seen.add(r.name));
 }
 
+// Deploy runs, rechecked every 3 min while the tab is visible (about 20 of
+// GitHub's 60 calls an hour per visitor)
+const useLiveRuns = createLiveStore<'runs', Run[]>(() => '', () => null, {
+  refreshMs: 3 * 60_000,
+  revisitMs: 60_000,
+  fetcher: () => latestRuns().catch(() => null),
+});
+const AUTO_PING_MS = 2 * 60_000;
+
 function ago(iso: string | null) {
   if (!iso) return '';
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
@@ -66,15 +77,14 @@ export default function LiveStatus() {
   const [failed, setFailed] = useState(false);
   const [pings, setPings] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
-  const [runs, setRuns] = useState<Run[] | null>(null);
-  const [runsFailed, setRunsFailed] = useState(false);
+  const liveRuns = useLiveRuns('runs');
+  const runs = liveRuns ?? null;
+  const runsFailed = liveRuns === null;
+  useTick();
 
-  useEffect(() => {
-    latestRuns().then(setRuns).catch(() => setRunsFailed(true));
-  }, []);
-
-  const measure = useCallback(async () => {
-    setBusy(true);
+  // `quiet`: the automatic re-measure, which doesn't flip the button
+  const measure = useCallback(async (quiet = false) => {
+    if (!quiet) setBusy(true);
     try {
       const t0 = performance.now();
       const res = await fetch(`${API_URL}/api/status`, { cache: 'no-store' });
@@ -90,7 +100,14 @@ export default function LiveStatus() {
     }
   }, []);
 
-  useEffect(() => { void measure(); }, [measure]);
+  // Measured on load, then again every 2 min while the tab is visible
+  useEffect(() => {
+    void measure();
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') void measure(true);
+    }, AUTO_PING_MS);
+    return () => clearInterval(t);
+  }, [measure]);
 
   const latest = pings.length ? pings[pings.length - 1] : undefined;
   const maxPing = Math.max(...pings, 1);
@@ -115,7 +132,7 @@ export default function LiveStatus() {
                 </span>
                 This site, right now
               </h2>
-              <p className="text-sm text-tx-secondary mt-1">Every number here is measured as the page loads.</p>
+              <p className="text-sm text-tx-secondary mt-1">Every number here is measured live, from your browser, and keeps updating.</p>
             </div>
             <button
               type="button"

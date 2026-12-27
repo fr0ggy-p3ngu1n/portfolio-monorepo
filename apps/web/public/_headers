@@ -6,6 +6,10 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-F4zavktmIosTr6Is1MS0OTc90YMrn4KvMUZd6QFPlm8=' https://static.cloudflareinsights.com; connect-src 'self' https://api.matthewsullivan.dev https://api.github.com https://cloudflareinsights.com https://api.monkeytype.com; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src https://bandcamp.com https://open.spotify.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 
+# Open pages poll this to notice a new deploy
+/version.json
+  Cache-Control: no-store
+
 # Vite fingerprints these filenames, so they can be cached forever.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

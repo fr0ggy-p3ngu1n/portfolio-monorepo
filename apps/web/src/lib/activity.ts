@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { createLiveStore } from './liveStore';
 
 // GitHub contribution calendar + latest public commits, shared by the
 // homepage Shipping card and the Playground's Shipping activity card. Live
-// from /api/activity (cached 5 minutes at the edge); if that fails, the
-// snapshot baked in at build time (scripts/activity.mjs → /activity.json).
+// from /api/activity (cached 5 minutes at the edge) and refreshed every 5
+// minutes without a reload (liveStore.ts); if that fails, the snapshot baked
+// in at build time (scripts/activity.mjs → /activity.json).
 
 export type Day = { date: string; count: number };
 export type Commit = { repo: string; message: string; sha: string; url: string; date: string };
@@ -12,31 +13,26 @@ export type Activity = { generatedAt: string | null; total: number; weeks: Day[]
 export const GITHUB_PROFILE = 'https://github.com/fr0ggy-p3ngu1n';
 export const LEVELS = ['bg-bd-primary/50', 'bg-pink-500/30', 'bg-pink-500/55', 'bg-pink-500/80', 'bg-pink-500'];
 
-// One request per page load, however many cards ask
-let request: Promise<Activity> | null = null;
+const load = (url: string) =>
+  fetch(url, { cache: 'no-store' }).then((r) => {
+    if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    return r.json() as Promise<Activity>;
+  });
 
-function loadActivity(): Promise<Activity> {
-  const load = (url: string) =>
-    fetch(url).then((r) => {
-      if (!r.ok) throw new Error(`${url}: ${r.status}`);
-      return r.json() as Promise<Activity>;
-    });
-  request ??= load(`${import.meta.env.VITE_API_URL ?? ''}/api/activity`).catch(() => load('/activity.json'));
-  return request;
-}
+// One shared copy per page, however many cards ask
+const useLiveActivity = createLiveStore<'github', Activity>(() => '', () => null, {
+  refreshMs: 5 * 60_000,
+  revisitMs: 2 * 60_000,
+  fetcher: () =>
+    load(`${import.meta.env.VITE_API_URL ?? ''}/api/activity`)
+      .catch(() => load('/activity.json'))
+      .then((d) => (d.weeks.length ? d : null)),
+});
 
 /** `data` once loaded; `missing` if neither source had a calendar */
 export function useActivity() {
-  const [data, setData] = useState<Activity | null>(null);
-  const [missing, setMissing] = useState(false);
-  useEffect(() => {
-    let live = true;
-    loadActivity()
-      .then((d) => live && (d.weeks.length ? setData(d) : setMissing(true)))
-      .catch(() => live && setMissing(true));
-    return () => { live = false; };
-  }, []);
-  return { data, missing };
+  const v = useLiveActivity('github');
+  return { data: v ?? null, missing: v === null };
 }
 
 // Shade by quartile among active days, the way GitHub's own grid does, so

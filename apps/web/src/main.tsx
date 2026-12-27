@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
 import { preloadPage } from './router/lazyPages';
+import { startUpdateCheck } from './lib/updateCheck';
 
 // Easter Egg E — for the curious developer 🧙
 console.log(
@@ -29,4 +30,5 @@ preloadPage(window.location.pathname)
         <App />
       </StrictMode>,
     );
+    if (import.meta.env.PROD) startUpdateCheck();
   });
