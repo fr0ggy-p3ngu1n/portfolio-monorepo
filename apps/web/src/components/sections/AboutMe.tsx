@@ -344,7 +344,7 @@ function GamerCard({ onOpen }: { onOpen: () => void }) {
         <SteamLine />
         <TypingStat />
         <p className="text-xs text-tx-muted mt-2 opacity-70">
-          {progress > 0 ? '🧙 Summoning…' : 'Hold to summon the Ring Runner…'}
+          {progress > 0 ? 'Summoning…' : 'Hold to summon the Ring Runner…'}
         </p>
       </div>
     </motion.div>

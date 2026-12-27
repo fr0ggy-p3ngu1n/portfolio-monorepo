@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { SteamGame } from '@portfolio/shared';
 import { useGamingStats, fmtHours } from '../../lib/gaming';
 import { ago, useMusicStats } from '../../lib/music';
@@ -26,6 +27,8 @@ export default function GamingCard({ id }: { id?: string }) {
   const stats = useGamingStats();
   const music = useMusicStats(); // same shared copy as the music card, no extra request
   useTick();
+  // Most played: Steam only reports the last two weeks and all time
+  const [range, setRange] = useState<'2w' | 'all'>('2w');
   if (stats === null) return null;
   const s = stats?.steam;
   const hero = s?.nowPlaying ?? s?.lastPlayed ?? null;
@@ -111,22 +114,42 @@ export default function GamingCard({ id }: { id?: string }) {
               </div>
             )}
 
-            {/* Most played */}
-            {s.top.length > 0 && (
-              <div className="min-w-0">
-                <Heading>Most played, all time</Heading>
-                <ul className="grid grid-cols-2 gap-2">
-                  {s.top.slice(0, 6).map((g) => (
-                    <li key={g.appid}>
-                      <a href={g.url} target="_blank" rel="noopener noreferrer" className="group relative block aspect-[460/215] overflow-hidden rounded-lg" title={`${g.name}: ${fmtHours(g.hours)} hours`}>
-                        <Cover game={g} className="w-full h-full text-sm transition-transform duration-300 group-hover:scale-105" />
-                        <span className="absolute right-1.5 bottom-1.5 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-[11px] text-white">{fmtHours(g.hours)} h</span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            {/* Most played, last two weeks or all time */}
+            {(s.top.length > 0 || s.recent.length > 0) && (() => {
+              const twoWeeks = [...s.recent].filter((g) => (g.hours2w ?? 0) > 0).sort((a, b) => (b.hours2w ?? 0) - (a.hours2w ?? 0));
+              const games = (range === '2w' && twoWeeks.length ? twoWeeks : s.top).slice(0, 6);
+              const hoursOf = (g: SteamGame) => (range === '2w' && twoWeeks.length ? g.hours2w ?? 0 : g.hours);
+              return (
+                <div className="min-w-0">
+                  <div className="mb-2.5 flex items-center justify-between gap-3">
+                    <p className="text-xs font-medium uppercase tracking-wider text-tx-muted">Most played</p>
+                    <div className="flex items-center gap-1 rounded-lg border border-bd-primary p-0.5 text-xs" role="group" aria-label="Most played range">
+                      {([['2w', '2 weeks'], ['all', 'All time']] as const).map(([id, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setRange(id)}
+                          aria-pressed={range === id}
+                          className={`rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer ${range === id ? 'bg-pink-500/15 text-tx-accent' : 'text-tx-secondary hover:text-tx-primary'}`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <ul className="grid grid-cols-2 gap-2">
+                    {games.map((g) => (
+                      <li key={g.appid}>
+                        <a href={g.url} target="_blank" rel="noopener noreferrer" className="group relative block aspect-[460/215] overflow-hidden rounded-lg" title={`${g.name}: ${fmtHours(hoursOf(g))} hours${range === '2w' ? ' in the last two weeks' : ''}`}>
+                          <Cover game={g} className="w-full h-full text-sm transition-transform duration-300 group-hover:scale-105" />
+                          <span className="absolute right-1.5 bottom-1.5 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-[11px] text-white">{fmtHours(hoursOf(g))} h</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })()}
           </div>
 
           {(s.achievements.length > 0 || s.progress.length > 0) && (

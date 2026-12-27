@@ -102,20 +102,20 @@ portfolio/
 ### Frontend
 - **Liquid glass UI** — all cards use layered `backdrop-filter` glass effects, in the pink→violet brand palette (see `brand/`)
 - **Pre-rendered pages** — `scripts/prerender.mjs` renders the homepage to static HTML at build time with the projects, the Now card and snapshots of the music and gaming stats inlined, so crawlers and link previews get real content and the cards don't flash a skeleton. The music/gaming snapshots also go into /playground and /uses; they never show "now playing" (it becomes "last played"), and the live data replaces them as soon as the page loads. Every other page (`pages()` in `entry-server.tsx`: /playground, /notes and each note, each case study, /uses, /resume) is written to `dist/<path>.html` (Pages serves it at `<path>`) with its own title, description, canonical URL and link-preview tags. `sitemap.xml` is generated from the same list, so a new note or case study appears in it automatically
-- **"Now" card** — what I'm working on, next to the hero. Edited in the admin dashboard and stored in D1 (`Setting` key `now`); baked in at build and refetched on load, so edits show without a deploy. The "Updated" month comes from the save date
+- **"Now" card** — what I'm working on, next to the hero. Edited in the admin dashboard and stored in D1 (`Setting` key `now`); baked in at build and refreshed every 2 minutes while the page is open, so edits show without a deploy or a reload. The "Updated" month comes from the save date
 - **Hero** — a short bio with three stat tiles, and Download resume / Get in touch / LinkedIn buttons. The portrait is smaller on phones to keep the hero short
 - **Hero portrait** — headshot inside the MS logo's ring; on load a signal trace with the logo's "M" draws around it, the ring always orbits and glows, hover lifts it, it tilts toward the cursor, and clicking swaps in Goose (`Portrait.tsx`)
-- **"This site, right now" card** — on the Playground page, live numbers: the Cloudflare edge that answered, the browser's round trip (with Ping again), a timed D1 query, Worker time, the deployed commits, and the latest GitHub Actions runs (`LiveStatus.tsx` + `GET /api/status`)
+- **"This site, right now" card** — on the Playground page, live numbers: the Cloudflare edge that answered, the browser's round trip (with Ping again), a timed D1 query, Worker time, the deployed commits, and the latest GitHub Actions runs (`LiveStatus.tsx` + `GET /api/status`). It re-measures every 2 minutes and rechecks the runs every 3 while the tab is visible
 - **Header** — five links on desktop (Experience, Projects, Playground, Notes, Contact) plus Resume, reading tools and theme; ⌘K hint from 1280 px. Below 1024 px a menu lists everything (also Skills, About, Uses, the resume page and LinkedIn). One underline glides to the active item (`layoutId`), set by scroll position on the homepage and by route elsewhere
 - **Project case studies (`/projects/:slug`)** — Markdown in `src/content/projects/`. Project cards and the project modal link to them (matched by slugified title, so cards don't load any Markdown)
 - **Notes (`/notes`, `/notes/:slug`)** — write-ups in `src/content/notes/` (`YYYY-MM-DD-slug.md`), with reading time and related notes
 - **Resume page (`/resume`)** — the resume as HTML with a Download PDF button; the header's Resume button opens it. Body synced from the PDF's source with `pnpm --filter web sync-resume`, which strips phone numbers and emails
 - **Uses (`/uses`)** — hardware (desk, gaming, the gaming PC's parts, audio), software and services, linked from the About section and the footer. Items marked `todo` show with a dashed outline in dev and are left out of production builds; items with `steamHours` show live playtime on that platform (gaming PC, Steam Deck) from `/api/gaming`
-- **Latest release badges** — case studies and project cards for repos with releases (Sprout, ClearPath) show the latest GitHub release, fetched from the browser (`lib/releases.ts`; GitHub's unauthenticated limit is per IP)
+- **Latest release badges** — case studies and project cards for repos with releases (Sprout, ClearPath) show the latest GitHub release, fetched from the browser and rechecked every 30 minutes (`lib/releases.ts`; GitHub's unauthenticated limit is per IP)
 - **Playground page (`/playground`)** — the homepage shows a teaser card; the page itself has live demos:
   - *Link-preview card maker*: type a title and the Worker renders a 1200×630 card with satori + resvg, showing the round trip and edge-cache hit/miss
   - *Firmware in your browser*: a 32×8 LED matrix driven by C written like microcontroller code (no libc, no malloc, fixed timestep), compiled to a 2.7 KB WebAssembly module; four patterns, click LEDs to draw Game of Life cells
-  - *Shipping activity*: the GitHub contribution calendar and the latest commits across every public repo committed to in the last year (at most two per repo; private repos left out), live from `/api/activity` so it updates without a deploy by the deploy workflow
+  - *Shipping activity*: the GitHub contribution calendar and the latest commits across every public repo committed to in the last year (at most two per repo; private repos left out), live from `/api/activity` and refreshed every 5 minutes, so new commits show without a deploy or a reload
   - *Typing speed* and *Listening* (see below)
 - **Experience timeline** — one dot per company on a scroll-filled line. The current role starts open; older roles fold to one line and open on click (collapsed with a `grid-template-rows` transition, so the text stays in the page for crawlers). The browser remembers which roles you opened (`localStorage`, `experience-open-roles-v1`). Education sits at the end as a compact card
 - **Compact skills** — one card per category with its chips; "More" opens the paragraph
@@ -124,7 +124,8 @@ portfolio/
 - **Typing speed** (Playground) — personal bests per test length (Timed / Word count toggle), totals, streak and 60s leaderboard placement from my public Monkeytype profile; the Gamer card in About shows the fastest. Fetched from the visitor's browser (`lib/typing.ts`): Monkeytype allows any origin and rate-limits per IP, and from Cloudflare's shared Worker IPs a server route always got 429. Refreshes every 5 minutes while the tab is visible. A daily-activity heatmap (Sunday–Saturday weeks, UTC, opening on the newest weeks on phones) appears if the profile's activity is made public
 - **Debut album** (`music/AlbumCard.tsx`) — on the homepage (About), above Listening: *Barren and Bewitched* by Bewitched Cadaver with a self-hosted cover (`public/music/`), a liquid-glass play button and a Spotify / Bandcamp toggle (Spotify default; the choice is remembered in localStorage `album-source`). Nothing from either service loads until play is pressed. Spotify starts playing on open via its embed's postMessage protocol; Bandcamp gets `autoplay=true`, is capped at its 700px max width, and its own square border is hidden behind the rounded clip. Opening and switching are animated
 - **Listening (Last.fm)** — on the homepage (About) and the Playground: now playing (or last played), plays per day, a 7 days / 30 days / 12 months / all time toggle for top genres (from that range's top artists' tags), a 3×3 top albums grid, top artists and top tracks, recently played, and plays per week for 12 weeks. Missing album art gets an initials tile. The Metal Vocalist card shows what's playing, or this week's top artist. Data from `/api/music`; the card hides if Last.fm isn't configured or is down
-- **Gaming (Steam + PlayStation)** — on the homepage (About) and the Playground: Steam level, games owned and total hours; playing now (or last played), with what's on Last.fm if both are live; the last two weeks with hours; most played all time as cover art; the rarest recent achievement (by global unlock %), latest achievements and achievement progress in recent games; playtime by platform; PlayStation as the PSNProfiles trophy card; links to Steam, Exophase and PSNProfiles. The Gamer card shows what's playing on Steam, or the most played game lately. Data from `/api/gaming`. Both cards refresh without a reload (see [Live cards](#live-cards-liblivestorets-libedgecachets)). Exophase and PSNProfiles have no public API and block automated requests, so they're linked rather than read
+- **Gaming (Steam + PlayStation)** — on the homepage (About) and the Playground: Steam level, games owned and total hours; playing now (or last played), with what's on Last.fm if both are live; the last two weeks with hours; most played as cover art with a 2 weeks / All time toggle (2 weeks by default; Steam reports only those two ranges); the rarest recent achievement (by global unlock %), latest achievements and achievement progress in recent games; playtime by platform; PlayStation as the PSNProfiles trophy card; links to Steam, Exophase and PSNProfiles. The Gamer card shows what's playing on Steam, or the most played game lately. Data from `/api/gaming`. Both cards refresh without a reload (see [Live cards](#live-cards-liblivestorets-libedgecachets)). Exophase and PSNProfiles have no public API and block automated requests, so they're linked rather than read
+- **New deploys reach open tabs** — every build writes `/version.json` (served `no-store`); open pages check it every 5 minutes while visible (`lib/updateCheck.ts`). Once a newer build is live, the next click on a link inside the site loads the page fresh instead of navigating in-app, so new code arrives when the visitor changes pages anyway and nothing playing is cut off. All the data cards refresh on their own, and "x min ago" labels keep counting (`hooks/useTick.ts`)
 - **Try it live** — project cards can link straight to a project's interactive demo (`demoUrl` / `demoLabel`, editable in the admin)
 - **Reading tools** — from ClearPath: a reading ruler, a dyslexia-friendly font (self-hosted OpenDyslexic, content only), and read-aloud of the section in view with word highlighting via the CSS Custom Highlight API; settings persist (header book icon, mobile menu, ⌘K; `components/ReadingTools.tsx`, `lib/readAloud.ts`). Speech is queued one phrase at a time; in Firefox (macOS) `speechSynthesis.cancel()` jams the engine until reload, so Stop there lets the current short phrase finish while the highlight follows it. Add `?debug-speech` to the URL to log every speech step to the console
 - **Goose** — hover or tap the Cat Dad card for photos of my cat
@@ -164,7 +165,7 @@ portfolio/
 ### Admin Panel (`/admin`)
 - Single-password login → 24-hour JWT stored in `localStorage`
 - Manage projects (create, edit, delete), including the optional "Try it live" demo link
-- Contact submissions: mark as read, Reply (opens an email to the sender with the message quoted) and Delete
+- Contact submissions: mark as read, Reply (opens an email to the sender with the message quoted; the address is URL-encoded) and Delete
 - Ring Runner leaderboard: every score, with Delete for junk scores or names
 - Edit the homepage Now card: add, remove, reorder and preview up to 6 lines
 - Upload a new resume PDF directly to R2, and see when the live one was uploaded, its size and its filename
@@ -176,33 +177,30 @@ portfolio/
 
 There are more hidden easter eggs than the ones below, all LOTR themed. None are mentioned anywhere on the site, and they keep their gold even though the rest of the site moved to pink.
 
-### 🧙 A — The One Ring (Konami Code)
+### A — The One Ring (Konami Code)
 **Trigger:** Type the Konami Code on your keyboard: `↑ ↑ ↓ ↓ ← → ← → B A`
 **Effect:** A full-screen overlay appears displaying the One Ring and the full Ring inscription in the Dark Speech of Mordor. Click anywhere to dismiss.
 
-### 🧙 B — Gandalf Quote (type "shire")
+### B — Gandalf Quote (type "shire")
 **Trigger:** Type the word `shire` anywhere on the page (no input focused needed).
 **Effect:** A toast notification pops up from the bottom-right corner with a randomly chosen Gandalf quote. Disappears after 5 seconds.
 
-### 🐍 H — "My Precious" (Python tag)
+### H — "My Precious" (Python tag)
 **Trigger:** Click the `Python` skill tag in the Skills section.
 **Effect:** A small tooltip appears above the tag showing the One Ring image and the text *"My Precious…"* in italic serif. Disappears after 3 seconds.
 
-### 🕹️ G — The Road to Mordor (hidden mini-game)
-**Trigger:** Go to the **About → Beyond the Code** section. Find the **Gamer** card with the 🕹️ icon. **Hold the card for 1.5 seconds.** A gold progress ring fills around the card while you hold; release early to cancel.
-**Effect:** Opens a full Lord of the Rings–themed infinite runner:
-- Play as 🧙 Gandalf dodging 🗡️ swords on the ground
-- 🦅 Nazgûl fell beasts appear as aerial obstacles after score 100
-- All sounds are synthesized with the Web Audio API (no audio files): jump blip, death sequence, milestone fanfare (C5→E5→G5→C6), Nazgûl shriek with LFO vibrato
-- Score milestones at 100, 500, and 1000 play a fanfare
-- Speed ramps up gradually (linear, Google-dino style) from 5.5 → 13 px/frame over ~4 minutes
-- **Persistent shared leaderboard** — top 10 scores stored in D1; on death, players with a qualifying score are prompted for a 3-character name before seeing the Hall of Fame. Each run gets a signed start ticket from the API, and scores higher than the run's elapsed time allows are rejected
-- **🏆 Hall of Fame button** in the game header — view the board at any time before playing
-- **Desktop:** Space / ↑ arrow to jump, ESC to close, click the canvas to jump
-- **Mobile:** Square `aspect-square` canvas wrapper — the wide game canvas is letterboxed with the sky color, giving a much larger play area. Tap anywhere to jump; only the ✕ and 🏆 buttons don't trigger a jump
-- **Idle prompt:** "Run, you fools!" / **Death screen:** "YOU SHALL NOT PASS! 🔥"
+### G — The Road to Mordor (hidden mini-game)
+**Trigger:** Go to the **About → Beyond the Code** section and **hold the Gamer card for 1.5 seconds**. A gold progress ring fills while you hold; release early to cancel.
+**Effect:** Opens a Lord of the Rings infinite runner (`components/RingRunner.tsx`):
+- **Drawn, not emoji:** Gandalf (grey cloak, pointed hat, a staff with a light at the tip), orc pikes with heated tips, and fell beasts with beating wings are all canvas paths. Behind them: two parallax ranges, Mount Doom with a lava run and rising smoke, Barad-dûr with the Eye, glowing seams in the ground and drifting embers. Jumps and landings kick up dust; a hit shakes the screen (not with reduced motion)
+- **Same speed on every screen:** the game steps at a fixed 60 times a second whatever the display's refresh rate (it used to step once per frame, so 120 Hz screens ran it at double speed), and the canvas is drawn at the screen's pixel density
+- **Screens:** start, new record (three letters, or Skip), game over with the Hall of Fame, and the Hall of Fame on its own (trophy button in the header) are HTML panels over the canvas, in Inter and JetBrains Mono with Lucide icons
+- All sounds are synthesized with the Web Audio API (no audio files): jump blip, death sequence, milestone fanfare, Nazgûl shriek with LFO vibrato. Milestones at 100, 500, 1,000 and 2,500 leagues play the fanfare and show a banner
+- Speed ramps linearly from 5.5 to 13 px per step over about 4 minutes; fell beasts appear after 100 leagues
+- **Shared leaderboard:** the top 10 scores are stored in D1. Each run gets a signed start ticket, and scores the run's elapsed time can't explain are rejected. Names must match `^[A-Z0-9]{3}$` on the server (Zod) as well as in the input, are saved through Prisma and only ever rendered as React text, so there is nothing to inject
+- **Desktop:** Space or ↑ to jump (also a click), Esc to close. **Phones:** the stage is a square with the wide canvas centered, the bars above and below continuing the sky and the ground; tap anywhere to jump
 
-### 👁️ F — The Eye of Sauron (idle detection)
+### F — The Eye of Sauron (idle detection)
 **Trigger:** Leave the page idle (no mouse movement, scrolling, clicks, or key presses) for **1 full minute**.
 **Effect:** The Eye of Sauron appears as a glowing card in the bottom-left corner with the message *"I see you…"* pulsing in red. Click it to dismiss. Dismissing it plays a synthesized fire whoosh sound and restarts the idle timer.
 
@@ -270,7 +268,7 @@ To preview the site against the live API instead (real projects and Now card, re
 | GET | `/api/leaderboard/all` | JWT | Every score, for moderation |
 | DELETE | `/api/leaderboard/:id` | JWT | Delete a score |
 | GET | `/api/activity` | — | GitHub contribution calendar + latest public commits (cached 5 min; 30/min per IP) |
-| GET | `/api/gaming` | — | Steam activity, achievements, platform split and links (sections cached separately, stale-while-revalidate; 30/min per IP) |
+| GET | `/api/gaming` | — | Steam activity, achievements (per game), platform split and links (sections cached separately, stale-while-revalidate; 30/min per IP) |
 | GET | `/api/music` | — | Last.fm listening, `?period=7day\|1month\|12month\|overall` (sections cached separately, stale-while-revalidate; 30/min per IP) |
 | GET | `/api/analytics` | JWT | Page views for the admin dashboard (`?days=1–90`) |
 
@@ -381,8 +379,8 @@ If the route fails, the card falls back to the build-time `/activity.json`. The 
 Freestanding C (`-nostdlib -ffreestanding`, one 64 KB memory page, 8 KB stack): a framebuffer of one brightness byte per LED, a fixed 16 ms timestep, xorshift randomness, and a 5×7 font table holding only the glyphs it needs. The page calls `tick(elapsedMs)` every animation frame and draws the framebuffer straight out of WebAssembly memory. It pauses off screen and starts paused with reduced motion.
 
 ### Live cards (`lib/liveStore.ts`, `lib/edgeCache.ts`)
-The music, gaming and typing cards update without a page reload.
-- **Browser (`createLiveStore`):** one shared copy per key per page. It starts from the build-time snapshot if there is one, fetches fresh data on load, refetches every 60 s while the tab is visible (typing: every 5 min, for Monkeytype's per-IP limit), again on tab return and when the connection comes back, and keeps the last good answer if a refresh fails.
+The music, gaming, typing and GitHub activity cards, the Now card, the projects, release badges and deploy runs all update without a page reload.
+- **Browser (`createLiveStore`):** one shared copy per key per page. It starts from the build-time snapshot if there is one, fetches fresh data on load, refetches every 60 s while the tab is visible (or at the store's own pace: Now 2 min, activity, projects and typing 5 min, releases 30 min), again on tab return and when the connection comes back, and keeps the last good answer if a refresh fails.
 - **Worker (`sectionCache` in `apps/api/src/lib/edgeCache.ts`):** each section is cached at the edge with a fresh time and a stale limit. Past its fresh time, the old copy is still returned instantly while a new one is built in the background (one rebuild at a time per data center), so a visitor never waits on Last.fm or Steam just because something expired. Those responses say `stale: true` and are `no-store`, and the page asks again 4 s later. Expiry is checked in code with an `x-stored-at` header, because Cloudflare keeps Cache API entries past their max-age. Only a missing copy blocks.
 
 ### Last.fm card (`components/music/MusicCard.tsx`, `routes/music.ts`)
@@ -395,7 +393,7 @@ The music, gaming and typing cards update without a page reload.
 After a failure with nothing cached, a 2-minute marker answers 502 without calling Last.fm, so an outage can't turn traffic into Last.fm calls. Album art must come from Last.fm's image CDN (`lastfm.freetls.fastly.net` or `lastfm-img.freetls.fastly.net`), and the grey placeholder star is dropped.
 
 ### Gaming card (`components/gaming/GamingCard.tsx`, `routes/gaming.ts`)
-`GET /api/gaming` uses Steam's official Web API with `STEAM_API_KEY` (limits are per key, so a Worker is fine). Sections are cached at the edge like the Last.fm card (fresh / stale limit): player summary, the last two weeks and "last played" 90 s / 6 h; library, level, top games and the platform split 6 h / 7 days; achievements in recent games 6 h / 7 days; header art per game 7 / 30 days. "Last played" comes from `GetOwnedGames` filtered (`appids_filter`) to the recent games, so it's as fresh as the rest of the live section. The rarest unlock uses `GetGlobalAchievementPercentagesForApp`. The platform split sums each game's per-platform playtime; Steam counts Deck time as Linux too, so Linux is shown minus the Deck. Steam's API has no hardware details, so the gear on /uses is written by hand. Art: the classic `store_item_assets/.../header.jpg` works for most games; newer releases use per-version paths, so a 404 falls back to the store API's `header_image`. Achievement icons are rewritten to the `community_assets` path, since the schema's `steamcdn-a` address 404s for newer games. PlayStation is the PSNProfiles signature card (`card.psnprofiles.com/1/<user>.png`), which is served for embedding.
+`GET /api/gaming` uses Steam's official Web API with `STEAM_API_KEY` (limits are per key, so a Worker is fine). Sections are cached at the edge like the Last.fm card (fresh / stale limit): player summary, the last two weeks and "last played" 90 s / 6 h; library, level, top games and the platform split 6 h / 7 days; achievements per game 1 h / 7 days (5 min for the game being played); achievement names, icons and rarity per game 1 day / 7 days; header art per game 7 / 30 days. `GetOwnedGames` filtered (`appids_filter`) to the recent games and the one being played gives "last played" and the playing-now game's total hours (`GetPlayerSummaries` only names it). Total hours and most played are topped up with that live playtime, so play since the library was cached still counts. Achievements cover the game being played plus the recent ones; a game with no stats (Steam answers 400) is cached as none, and one that errors is retried hourly (every 5 min while being played). The rarest unlock is the rarest of the last two weeks. The rarest unlock uses `GetGlobalAchievementPercentagesForApp`. The platform split sums each game's per-platform playtime; Steam counts Deck time as Linux too, so Linux is shown minus the Deck. Steam's API has no hardware details, so the gear on /uses is written by hand. Art: the classic `store_item_assets/.../header.jpg` works for most games; newer releases use per-version paths, so a 404 falls back to the store API's `header_image`. Achievement icons are rewritten to the `community_assets` path, since the schema's `steamcdn-a` address 404s for newer games. PlayStation is the PSNProfiles signature card (`card.psnprofiles.com/1/<user>.png`), which is served for embedding.
 
 ### Typing card (`components/playground/TypingCard.tsx`, `lib/typing.ts`)
 Monkeytype's public profile endpoint needs no key, allows any origin, and limits each IP to 100 profile requests an hour. A Worker route got 429 every time because Cloudflare's egress IPs are shared, so the page calls Monkeytype directly from the visitor's browser (one copy shared by the Playground card and the Gamer card, refreshed through the live store every 5 minutes) and trims the response there.

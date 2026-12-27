@@ -308,7 +308,7 @@ export default function Dashboard() {
                   <div className="shrink-0 flex flex-col items-end gap-1.5 text-xs">
                     {/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(c.email) && (
                       <a
-                        href={`mailto:${c.email}?subject=${encodeURIComponent('Re: your message on matthewsullivan.dev')}&body=${encodeURIComponent(`\n\n> ${c.message.split('\n').join('\n> ')}`)}`}
+                        href={`mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent('Re: your message on matthewsullivan.dev')}&body=${encodeURIComponent(`\n\n> ${c.message.split('\n').join('\n> ')}`)}`}
                         className="text-blue-600 hover:underline"
                       >
                         Reply
