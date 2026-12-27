@@ -32,7 +32,6 @@ export default function GamingCard({ id }: { id?: string }) {
   if (stats === null) return null;
   const s = stats?.steam;
   const hero = s?.nowPlaying ?? s?.lastPlayed ?? null;
-  const max2w = Math.max(0.1, ...(s?.recent.map((g) => g.hours2w ?? 0) ?? [0.1]));
   const track = music?.recent[0];
   const soundtrack = s?.nowPlaying && track?.nowPlaying ? track : null;
   const platforms = s?.platforms ?? [];
@@ -89,27 +88,46 @@ export default function GamingCard({ id }: { id?: string }) {
           )}
 
           <div className="grid md:grid-cols-2 gap-6">
-            {/* Last two weeks */}
+            {/* Recently played: when, and how far through its achievements */}
             {s.recent.length > 0 && (
               <div className="min-w-0">
-                <Heading>Last two weeks</Heading>
+                <Heading>Recently played</Heading>
                 <ul className="space-y-2.5">
-                  {s.recent.map((g) => (
-                    <li key={g.appid}>
-                      <a href={g.url} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-3 min-w-0">
-                        <Cover game={g} className="w-20 aspect-[460/215] rounded-md shrink-0 text-xs" />
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-baseline justify-between gap-2">
-                            <span className="text-sm text-tx-primary truncate group-hover:text-tx-accent transition-colors">{g.name}</span>
-                            <span className="font-mono text-xs text-tx-muted shrink-0">{fmtHours(g.hours2w ?? 0)} h</span>
-                          </span>
-                          <span className="mt-1 block h-1.5 rounded-full bg-bd-primary/50 overflow-hidden" aria-hidden="true">
-                            <span className="block h-full rounded-full bg-pink-500/80" style={{ width: `${((g.hours2w ?? 0) / max2w) * 100}%` }} />
-                          </span>
-                        </span>
-                      </a>
-                    </li>
-                  ))}
+                  {[...s.recent]
+                    .sort((a, b) => (b.appid === s.nowPlaying?.appid ? 1 : 0) - (a.appid === s.nowPlaying?.appid ? 1 : 0) || (b.lastPlayed ?? '').localeCompare(a.lastPlayed ?? ''))
+                    .map((g) => {
+                      const prog = s.progress.find((p) => p.appid === g.appid);
+                      const playing = g.appid === s.nowPlaying?.appid;
+                      return (
+                        <li key={g.appid}>
+                          <a href={g.url} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-3 min-w-0">
+                            <Cover game={g} className="w-20 aspect-[460/215] rounded-md shrink-0 text-xs" />
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-baseline justify-between gap-2">
+                                <span className="text-sm text-tx-primary truncate group-hover:text-tx-accent transition-colors">{g.name}</span>
+                                <span className="text-xs text-tx-muted shrink-0 flex items-center gap-1.5">
+                                  {playing ? (
+                                    <><span className="h-1.5 w-1.5 rounded-full bg-emerald-400 motion-safe:animate-pulse" aria-hidden="true" /> Now</>
+                                  ) : g.lastPlayed ? ago(g.lastPlayed) : ''}
+                                </span>
+                              </span>
+                              {prog ? (
+                                <span className="mt-1 flex items-center gap-2" title={`${prog.achieved} of ${prog.total} achievements`}>
+                                  <span className="block h-1.5 flex-1 rounded-full bg-bd-primary/50 overflow-hidden" aria-hidden="true">
+                                    <span className="block h-full rounded-full bg-violet-400/80" style={{ width: `${(prog.achieved / Math.max(1, prog.total)) * 100}%` }} />
+                                  </span>
+                                  <span className="font-mono text-[11px] text-tx-muted shrink-0">
+                                    {prog.achieved}/{prog.total}<span className="sr-only"> achievements</span>
+                                  </span>
+                                </span>
+                              ) : (
+                                <span className="mt-0.5 block text-[11px] text-tx-muted">{fmtHours(g.hours2w ?? 0)} h in the last 2 weeks</span>
+                              )}
+                            </span>
+                          </a>
+                        </li>
+                      );
+                    })}
                 </ul>
               </div>
             )}
@@ -152,29 +170,55 @@ export default function GamingCard({ id }: { id?: string }) {
             })()}
           </div>
 
-          {(s.achievements.length > 0 || s.progress.length > 0) && (
-            <div className="grid md:grid-cols-2 gap-6">
-              {/* Latest achievements */}
-              {s.achievements.length > 0 && (
-                <div className="min-w-0">
-                  {s.rarest && (
-                    <div className="mb-5">
-                      <Heading>Rarest recent unlock</Heading>
-                      <div className="flex items-center gap-3 min-w-0 rounded-xl border border-violet-400/40 bg-violet-400/5 p-3">
-                        <ArtTile image={s.rarest.icon} name={s.rarest.name} className="w-11 h-11 rounded-md shrink-0 text-sm" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-medium text-tx-primary truncate" title={s.rarest.description}>{s.rarest.name}</span>
-                          <span className="block text-xs text-tx-muted truncate">{s.rarest.game}</span>
+          {/* Latest achievements | rarest unlock and where I play */}
+          {(() => {
+            const showPlatforms = platforms.length > 1 && platformTotal > 0;
+            const platformBlock = showPlatforms ? (
+              <div className="min-w-0">
+                <Heading>Where I play</Heading>
+                <div className="flex h-2.5 rounded-full overflow-hidden bg-bd-primary/50 gap-0.5" role="img"
+                  aria-label={platforms.map((p) => `${p.label} ${pct((p.hours / platformTotal) * 100)}%`).join(', ')}>
+                  {platforms.map((p, i) => (
+                    <span key={p.label} className={`h-full ${PLATFORM_COLORS[i % PLATFORM_COLORS.length]}`} style={{ width: `${(p.hours / platformTotal) * 100}%` }} />
+                  ))}
+                </div>
+                <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-tx-secondary">
+                  {platforms.map((p, i) => (
+                    <li key={p.label} className="flex items-center gap-1.5">
+                      <span className={`h-2 w-2 rounded-full ${PLATFORM_COLORS[i % PLATFORM_COLORS.length]}`} aria-hidden="true" />
+                      {p.label} <span className="font-mono text-tx-muted">{pct((p.hours / platformTotal) * 100)}% · {p.hours.toLocaleString('en-US')} h</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null;
+            const right = s.rarest || showPlatforms ? (
+              <div className="min-w-0 flex flex-col gap-6">
+                {s.rarest && (
+                  <div>
+                    <Heading>Rarest recent unlock</Heading>
+                    <div className="flex items-center gap-3 min-w-0 rounded-xl border border-violet-400/40 bg-violet-400/5 p-3">
+                      <ArtTile image={s.rarest.icon} name={s.rarest.name} className="w-11 h-11 rounded-md shrink-0 text-sm" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium text-tx-primary truncate" title={s.rarest.description}>{s.rarest.name}</span>
+                        <span className="block text-xs text-tx-muted truncate">{s.rarest.game}</span>
+                      </span>
+                      {s.rarest.percent != null && (
+                        <span className="shrink-0 text-right">
+                          <span className="block font-mono text-sm text-tx-accent">{pct(s.rarest.percent)}%</span>
+                          <span className="block text-[11px] text-tx-muted">of players</span>
                         </span>
-                        {s.rarest.percent != null && (
-                          <span className="shrink-0 text-right">
-                            <span className="block font-mono text-sm text-tx-accent">{pct(s.rarest.percent)}%</span>
-                            <span className="block text-[11px] text-tx-muted">of players</span>
-                          </span>
-                        )}
-                      </div>
+                      )}
                     </div>
-                  )}
+                  </div>
+                )}
+                {platformBlock}
+              </div>
+            ) : null;
+            if (!s.achievements.length) return right;
+            return (
+              <div className="grid md:grid-cols-2 gap-6">
+                <div className="min-w-0">
                   <Heading>Latest achievements</Heading>
                   <ul className="space-y-2.5">
                     {s.achievements.map((a) => (
@@ -189,50 +233,10 @@ export default function GamingCard({ id }: { id?: string }) {
                     ))}
                   </ul>
                 </div>
-              )}
-
-              {/* Achievement progress */}
-              {s.progress.length > 0 && (
-                <div className="min-w-0">
-                  <Heading>Achievement progress</Heading>
-                  <ul className="space-y-2.5">
-                    {s.progress.map((p) => (
-                      <li key={p.appid} className="text-sm">
-                        <div className="flex items-baseline justify-between gap-3">
-                          <span className="text-tx-primary truncate">{p.game}</span>
-                          <span className="font-mono text-xs text-tx-muted shrink-0">{p.achieved}/{p.total}</span>
-                        </div>
-                        <div className="mt-1 h-1.5 rounded-full bg-bd-primary/50 overflow-hidden" aria-hidden="true">
-                          <div className="h-full rounded-full bg-violet-400/80" style={{ width: `${(p.achieved / Math.max(1, p.total)) * 100}%` }} />
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Playtime by platform */}
-          {platforms.length > 1 && platformTotal > 0 && (
-            <div className="min-w-0">
-              <Heading>Where I play</Heading>
-              <div className="flex h-2.5 rounded-full overflow-hidden bg-bd-primary/50 gap-0.5" role="img"
-                aria-label={platforms.map((p) => `${p.label} ${pct((p.hours / platformTotal) * 100)}%`).join(', ')}>
-                {platforms.map((p, i) => (
-                  <span key={p.label} className={`h-full ${PLATFORM_COLORS[i % PLATFORM_COLORS.length]}`} style={{ width: `${(p.hours / platformTotal) * 100}%` }} />
-                ))}
+                {right}
               </div>
-              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-tx-secondary">
-                {platforms.map((p, i) => (
-                  <li key={p.label} className="flex items-center gap-1.5">
-                    <span className={`h-2 w-2 rounded-full ${PLATFORM_COLORS[i % PLATFORM_COLORS.length]}`} aria-hidden="true" />
-                    {p.label} <span className="font-mono text-tx-muted">{pct((p.hours / platformTotal) * 100)}% · {p.hours.toLocaleString('en-US')} h</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+            );
+          })()}
 
           {/* PlayStation */}
           <div className="min-w-0">
