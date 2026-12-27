@@ -13,17 +13,13 @@
     "db:generate": "prisma generate"
   },
   "dependencies": {
-    "@cf-wasm/resvg": "^0.3.3",
     "@hono/zod-validator": "^0.7.0",
     "@portfolio/shared": "workspace:*",
     "@prisma/adapter-d1": "^7.10.1",
     "@prisma/client": "^7.10.1",
-    "@resvg/resvg-wasm": "^2.6.2",
     "bcryptjs": "^3.0.0",
-    "harfbuzzjs": "0.10.0",
     "hono": "4.13.28",
     "resend": "^6.0.0",
-    "satori": "0.33.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {

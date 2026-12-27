@@ -59,6 +59,7 @@ interface GS {
   lastMilestone: number;
   banner: { text: string; t: number } | null;
   shake: number; flash: number;
+  paused: boolean;
 }
 
 // ─── Leaderboard UI state ─────────────────────────────────────────────────────
@@ -82,6 +83,7 @@ function fresh(hiScore = 0, keep?: GS): GS {
     lastMilestone: 0,
     banner: null,
     shake: 0, flash: 0,
+    paused: false,
   };
 }
 
@@ -542,6 +544,7 @@ export default function RingRunner({ onClose }: { onClose: () => void }) {
   const [nameVal,    setNameVal]    = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [best,       setBest]       = useState(0);
+  const [paused,     setPaused]     = useState(false);
   const deadUIRef = useRef(deadUI);
   deadUIRef.current = deadUI;
 
@@ -641,13 +644,23 @@ export default function RingRunner({ onClose }: { onClose: () => void }) {
     isNameInputRef.current = false;
     fetchTicket();
     setPhase('running');
+    setPaused(false);
     setDeadUI({ phase: 'hidden' });
     setNameVal('');
   }, [fetchTicket]);
 
+  // Pause: P, or leaving the tab or window mid-run. Space, P or Resume continue.
+  const setPause = useCallback((on: boolean) => {
+    const g = gsRef.current;
+    if (g.phase !== 'running' || g.paused === on) return;
+    g.paused = on;
+    setPaused(on);
+  }, []);
+
   const jump = useCallback(() => {
     if (isNameInputRef.current || isHofRef.current) return;
     const g = gsRef.current;
+    if (g.paused) return setPause(false);
     if (g.phase === 'idle') return start();
     if (g.phase === 'dead') {
       // Not while the board is still loading, or a stray tap would skip it
@@ -660,7 +673,7 @@ export default function RingRunner({ onClose }: { onClose: () => void }) {
       dust(g, 5);
       playJump();
     }
-  }, [start]);
+  }, [start, setPause]);
 
   // ── Game loop ──────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -678,6 +691,7 @@ export default function RingRunner({ onClose }: { onClose: () => void }) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const step = () => {
+      if (g.paused) return; // everything holds still, embers included
       g.clock++;
 
       // Embers drift up in every phase
@@ -782,6 +796,11 @@ export default function RingRunner({ onClose }: { onClose: () => void }) {
         (document.activeElement as HTMLElement | null)?.blur?.();
         jump();
       }
+      if (e.code === 'KeyP') {
+        if (isNameInputRef.current || isHofRef.current) return;
+        setPause(!g.paused);
+        return;
+      }
       if (e.code === 'Escape') {
         if (isHofRef.current) { closeHof(); return; }
         onClose();
@@ -789,12 +808,18 @@ export default function RingRunner({ onClose }: { onClose: () => void }) {
     };
     window.addEventListener('keydown', onKey);
     stageRef.current?.focus({ preventScroll: true });
+    const onAway = () => setPause(true);
+    const onVisibility = () => document.visibilityState === 'hidden' && onAway();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('blur', onAway);
 
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKey);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('blur', onAway);
     };
-  }, [jump, onClose, closeHof]);
+  }, [jump, onClose, closeHof, setPause]);
 
   // Tap or click anywhere on the stage to jump, except on the panels' controls
   const onStagePointer = (e: React.PointerEvent) => {
@@ -902,6 +927,22 @@ export default function RingRunner({ onClose }: { onClose: () => void }) {
       );
     }
 
+    if (paused && phase === 'running') {
+      return (
+        <Panel light>
+          <Eyebrow>Paused</Eyebrow>
+          <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-amber-200">{pad(gsRef.current.score)}</p>
+          <p className="mt-1 text-xs text-zinc-500">leagues so far</p>
+          <button type="button" onClick={() => setPause(false)} className={`${btnPrimary} mt-5`}>
+            <Glyph name="play" size={14} /> Resume
+          </button>
+          <p className="mt-4 hidden sm:flex items-center gap-1.5 text-xs text-zinc-500">
+            or <Kbd>Space</Kbd> <Kbd>P</Kbd>
+          </p>
+        </Panel>
+      );
+    }
+
     if (phase === 'idle') {
       return (
         <Panel light>
@@ -922,7 +963,7 @@ export default function RingRunner({ onClose }: { onClose: () => void }) {
             </button>
           </div>
           <p className="mt-4 hidden sm:flex items-center gap-1.5 text-xs text-zinc-500">
-            Jump with <Kbd>Space</Kbd> <Kbd>↑</Kbd> or a click · <Kbd>Esc</Kbd> to leave
+            Jump <Kbd>Space</Kbd> <Kbd>↑</Kbd> · pause <Kbd>P</Kbd> · leave <Kbd>Esc</Kbd>
           </p>
           <p className="mt-4 sm:hidden text-xs text-zinc-500">Tap anywhere to jump</p>
         </Panel>
@@ -932,7 +973,7 @@ export default function RingRunner({ onClose }: { onClose: () => void }) {
   };
 
   const overlay = renderOverlay();
-  const overlayKey = deadUI.phase !== 'hidden' ? deadUI.phase : phase;
+  const overlayKey = deadUI.phase !== 'hidden' ? deadUI.phase : paused ? 'paused' : phase;
 
   return (
     <motion.div
@@ -1010,6 +1051,10 @@ export default function RingRunner({ onClose }: { onClose: () => void }) {
               )}
             </AnimatePresence>
           </div>
+          {/* Portrait phones get a much bigger stage sideways */}
+          <p className="rr-portrait-tip mt-3 text-center text-xs text-zinc-500">
+            Turn your phone sideways for a bigger view.
+          </p>
         </motion.div>
       </div>
     </motion.div>

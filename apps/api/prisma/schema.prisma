@@ -54,3 +54,12 @@ model Setting {
   value     String
   updatedAt DateTime @default(now())
 }
+
+// Ring Runner run tickets already spent on a score (migration 0007); read and
+// written with raw D1 queries in routes/leaderboard.ts
+model UsedTicket {
+  ticket String @id
+  usedAt Int
+
+  @@index([usedAt])
+}

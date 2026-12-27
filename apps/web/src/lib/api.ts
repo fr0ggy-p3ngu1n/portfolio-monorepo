@@ -1,4 +1,3 @@
-import { getToken, removeToken } from './token';
 
 const API_URL = import.meta.env.VITE_API_URL ?? '';
 
@@ -8,28 +7,24 @@ export const RESUME_URL = `${API_URL}/api/resume`;
 // inline-handled outcome (see Login.tsx), not an expired session, so it
 // must not trigger the global redirect below.
 const LOGIN_PATH = '/api/auth/login';
+const SESSION_PATH = '/api/auth/session';
 
+// A 401 inside the admin (session expired or logged out elsewhere) goes back
+// to the login page; public pages never make authenticated requests
 function handleUnauthorized(path: string) {
-  if (path === LOGIN_PATH) return;
-  if (!getToken()) return; // wasn't an authenticated request anyway
-  removeToken();
-  if (window.location.pathname !== '/admin/login') {
-    window.location.href = '/admin/login';
-  }
+  if (path === LOGIN_PATH || path === SESSION_PATH) return;
+  const here = window.location.pathname;
+  if (here.startsWith('/admin') && here !== '/admin/login') window.location.href = '/admin/login';
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = getToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
   };
 
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
-  const res = await fetch(`${API_URL}${path}`, { ...options, headers });
+  // credentials: the admin session is an HttpOnly cookie on the API's origin
+  const res = await fetch(`${API_URL}${path}`, { ...options, headers, credentials: 'include' });
 
   if (!res.ok) {
     if (res.status === 401) handleUnauthorized(path);
@@ -41,11 +36,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 async function upload<T>(path: string, formData: FormData): Promise<T> {
-  const token = getToken();
   const res = await fetch(`${API_URL}${path}`, {
     method: 'PUT',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: formData,
+    credentials: 'include',
   });
   if (!res.ok) {
     if (res.status === 401) handleUnauthorized(path);

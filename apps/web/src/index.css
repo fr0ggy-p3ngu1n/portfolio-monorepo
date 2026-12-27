@@ -343,3 +343,20 @@ html.light .prose-site pre { background: color-mix(in srgb, var(--tx-primary) 5%
 
 /* Last.fm "now playing" bars (MusicCard) */
 @keyframes eq { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+
+/* Ring Runner: the "turn sideways" tip only shows on portrait phones */
+.rr-portrait-tip { display: none; }
+@media (orientation: portrait) and (max-width: 639px) {
+  .rr-portrait-tip { display: block; }
+}
+
+/* Hero bio: fades up from first paint with no JavaScript (it's the LCP
+   element; 1% opacity still counts as painted, 0 wouldn't) */
+@keyframes hero-bio-in {
+  from { opacity: 0.01; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.hero-bio { animation: hero-bio-in 0.7s cubic-bezier(0.21, 0.47, 0.32, 0.98) 0.35s both; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-bio { animation: none; }
+}

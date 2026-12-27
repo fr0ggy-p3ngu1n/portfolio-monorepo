@@ -87,6 +87,21 @@ app.post('/', zValidator('json', SubmitScoreSchema), async (c) => {
     return c.json({ error: 'Score could not be verified' }, 400);
   }
 
+  // Each ticket is good for one score. INSERT OR IGNORE changes nothing if
+  // it's been used, so two racing submissions can't both get through. If
+  // migration 0007 hasn't been applied yet, the check is skipped (logged).
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const [, spent] = await c.env.DB.batch([
+      c.env.DB.prepare('DELETE FROM "UsedTicket" WHERE "usedAt" < ?').bind(now - TICKET_MAX_AGE_S),
+      c.env.DB.prepare('INSERT OR IGNORE INTO "UsedTicket" ("ticket", "usedAt") VALUES (?, ?)').bind(ticket, now),
+    ]);
+    if (!spent.meta.changes) return c.json({ error: 'This run has already been submitted' }, 409);
+  } catch (err) {
+    if (!/no such table/i.test(String(err))) throw err;
+    console.error('leaderboard: UsedTicket table missing; apply migration 0007');
+  }
+
   const db = createPrismaClient(c.env.DB);
 
   // Fetch current top 10

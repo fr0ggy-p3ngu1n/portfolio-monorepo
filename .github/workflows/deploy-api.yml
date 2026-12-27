@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'apps/api/**'
+      - 'apps/og/**'
       - 'packages/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
@@ -13,7 +14,7 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    name: Deploy portfolio-api Worker
+    name: Deploy portfolio-og and portfolio-api Workers
     steps:
       - uses: actions/checkout@v4
 
@@ -30,6 +31,14 @@ jobs:
 
       - run: pnpm --filter api db:generate
 
+      # Link-preview renderer first: portfolio-api's OG service binding needs it
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apps/og
+          command: deploy
+
       - uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -37,3 +46,11 @@ jobs:
           workingDirectory: apps/api
           # Commit + time for the homepage's live status card (/api/status)
           command: deploy --var GIT_SHA:${{ github.sha }} --var DEPLOYED_AT:${{ github.event.head_commit.timestamp }}
+
+      # The API and the link-preview Worker answer after the deploy
+      - name: Check the live API
+        run: |
+          sleep 10
+          curl -fsS https://api.matthewsullivan.dev/api/health
+          curl -fsS -o /dev/null -w 'og card %{http_code} %{content_type}\n' 'https://api.matthewsullivan.dev/api/og/card?title=Deploy%20check'
+

@@ -1,0 +1,26 @@
+name = "portfolio-og"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Reached only through portfolio-api's OG service binding; no public URL
+workers_dev = false
+preview_urls = false
+
+# Bundle .wasm files as pre-compiled WebAssembly modules (Workers can't
+# compile WebAssembly at runtime)
+[[rules]]
+type = "CompiledWasm"
+globs = ["**/*.wasm"]
+fallthrough = false
+
+# satori's HarfBuzz dependency loads its WASM from disk on import, which
+# Workers can't do; this shim hands it the pre-compiled module instead.
+[alias]
+"harfbuzzjs" = "./src/shims/harfbuzz.js"
+
+# New (uncached) playground cards; cached repeats don't count
+[[ratelimits]]
+name = "OG_LIMIT"
+namespace_id = "2005"
+simple = { limit = 10, period = 60 }

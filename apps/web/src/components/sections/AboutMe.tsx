@@ -364,6 +364,16 @@ const item = {
 
 export default function AboutMe() {
   const [gameOpen, setGameOpen] = useState(false);
+  // Opened from the ⌘K palette: an event on the homepage, #play from elsewhere
+  useEffect(() => {
+    const open = () => { void loadRingRunner(); setGameOpen(true); };
+    window.addEventListener('ring-runner:open', open);
+    if (window.location.hash === '#play') {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      open();
+    }
+    return () => window.removeEventListener('ring-runner:open', open);
+  }, []);
 
   return (
     <section id="about" className="bg-bg-base py-20">

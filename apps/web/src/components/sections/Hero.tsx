@@ -65,7 +65,7 @@ function NowCard() {
       <ul className="space-y-4">
         {now.items.map((item, i) => (
           <li key={`${i}-${item.label}`}>
-            <p className="text-xs font-mono text-tx-accent/80 mb-0.5">{item.label}</p>
+            <p className="text-xs font-mono text-tx-accent mb-0.5">{item.label}</p>
             <p className="text-sm text-tx-secondary leading-relaxed">
               {item.before}
               <a href={item.link.href} target="_blank" rel="noopener noreferrer" className="text-tx-primary font-medium hover:text-tx-accent transition-colors">
@@ -188,7 +188,7 @@ export default function Hero() {
           </h1>
 
           <motion.p
-            className="text-lg font-mono text-tx-accent/80 mb-6 h-7"
+            className="text-lg font-mono text-tx-accent mb-6 h-7"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.5, delay: 0.56 }}
@@ -197,12 +197,10 @@ export default function Hero() {
             <span className="animate-blink ml-0.5">|</span>
           </motion.p>
 
-          <motion.div
-            className="mb-10 space-y-5"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.72 }}
-          >
+          {/* The bio is the page's largest text (its LCP element), so it fades
+              in with CSS from first paint rather than waiting for JavaScript;
+              .hero-bio starts at 1% opacity, which browsers count as painted */}
+          <div className="hero-bio mb-10 space-y-5">
             <p className="text-xl md:text-2xl text-tx-primary leading-snug font-medium">
               I started out writing C for networking hardware, where mistakes don&apos;t get
               forgiven. I still build software that way.
@@ -213,7 +211,7 @@ export default function Hero() {
                 href="https://www.ehma.ai/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-tx-accent hover:underline"
+                className="text-tx-accent underline decoration-pink-500/40 underline-offset-4 hover:decoration-current transition-colors"
               >
                 EHMA.ai
               </a>
@@ -235,7 +233,7 @@ export default function Hero() {
                 href="https://sproutaac.org"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-tx-accent hover:underline"
+                className="text-tx-accent underline decoration-pink-500/40 underline-offset-4 hover:decoration-current transition-colors"
               >
                 Sprout AAC
               </a>
@@ -243,7 +241,7 @@ export default function Hero() {
               $250; I think that&apos;s wrong. I take on side projects too, so if you&apos;re
               building something, reach out.
             </p>
-          </motion.div>
+          </div>
 
           <motion.div
             className="flex flex-wrap gap-4"

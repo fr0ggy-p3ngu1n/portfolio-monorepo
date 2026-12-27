@@ -42,6 +42,15 @@ export default function CommandPalette() {
     { group: 'Navigate', icon: 'cap', label: 'Education',   action: () => nav('education') },
     { group: 'Navigate', icon: 'user', label: 'About',       action: () => nav('about') },
     { group: 'Navigate', icon: 'mail', label: 'Contact',    action: () => nav('contact') },
+    // The hidden runner (AboutMe listens; from another page it opens on arrival)
+    {
+      group: 'Navigate', icon: 'gamepad', label: 'Play The Road to Mordor (Hall of Fame)',
+      action: () => {
+        close();
+        if (window.location.pathname === '/') window.dispatchEvent(new Event('ring-runner:open'));
+        else window.location.assign('/#play');
+      },
+    },
     {
       group: 'Links', icon: 'link', label: 'LinkedIn',
       action: () => { window.open('https://www.linkedin.com/in/mlsulli', '_blank'); close(); },

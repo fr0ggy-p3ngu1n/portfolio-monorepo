@@ -1,0 +1,71 @@
+name: Security audit
+
+# Every Monday (and on demand): pnpm audit over every workspace package,
+# production and dev dependencies. Any advisory opens a GitHub issue assigned
+# to Matthew (or updates the open one), so new advisories don't wait for the
+# next push to be noticed.
+
+on:
+  schedule:
+    - cron: '0 15 * * 1' # Mondays 15:00 UTC (8:00 Arizona)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Audit
+        id: audit
+        run: |
+          set +e
+          pnpm audit > audit.txt 2>&1
+          code=$?
+          cat audit.txt
+          echo "found=$([ $code -ne 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "summary=$(grep -E 'vulnerabilit(y|ies) found' audit.txt | tail -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update the issue
+        if: steps.audit.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUMMARY: ${{ steps.audit.outputs.summary }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create security --color B60205 --description "Dependency advisories and security fixes" --force
+          {
+            echo "The weekly \`pnpm audit\` found advisories: **${SUMMARY:-see the run}**."
+            echo
+            echo "Patch every one, production and dev, even if it looks unreachable: bump the package, or add a \`pnpm.overrides\` entry in the root \`package.json\` for transitive ones, then confirm \`pnpm audit\` is clean and both apps build."
+            echo
+            echo "Run: $RUN_URL"
+            echo
+            echo '<details><summary>pnpm audit output</summary>'
+            echo
+            echo '```'
+            head -c 60000 audit.txt
+            echo '```'
+            echo '</details>'
+          } > body.md
+          open=$(gh issue list --label security --state open --search "Dependency advisories in:title" --json number -q '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file body.md
+          else
+            gh issue create --title "Dependency advisories ($(date -u +%Y-%m-%d))" --label security --assignee fr0ggy-p3ngu1n --body-file body.md
+          fi

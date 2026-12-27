@@ -10,6 +10,7 @@ export type SteamGame = {
   hours: number; // total
   hours2w?: number; // last two weeks
   lastPlayed?: string | null; // ISO
+  sessionStart?: string; // ISO, on nowPlaying only: when this session began (to within ~5 min)
 };
 
 export type SteamAchievement = {

@@ -1,0 +1,23 @@
+{
+  "name": "og",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8788",
+    "build": "wrangler deploy --dry-run",
+    "deploy": "wrangler deploy",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cf-wasm/resvg": "^0.3.3",
+    "harfbuzzjs": "0.10.0",
+    "hono": "4.13.28",
+    "satori": "0.33.5"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260304.0",
+    "typescript": "^5.7.2",
+    "wrangler": "^4.68.0"
+  }
+}

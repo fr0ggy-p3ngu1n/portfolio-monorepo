@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "deploy": "pnpm build && wrangler pages deploy dist",
     "type-check": "tsc --noEmit",
-    "sync-resume": "node scripts/sync-resume.mjs"
+    "sync-resume": "node scripts/sync-resume.mjs",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "@portfolio/shared": "workspace:*",
@@ -25,6 +26,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "playwright": "1.66.1",
     "tailwindcss": "^4.2.1",
     "typescript": "^5.7.2",
     "vite": "7.3.8",

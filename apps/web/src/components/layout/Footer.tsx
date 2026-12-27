@@ -56,18 +56,18 @@ export default function Footer() {
             href="https://github.com/fr0ggy-p3ngu1n/portfolio-monorepo"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-tx-secondary hover:text-tx-accent transition-colors"
+            className="text-tx-secondary underline decoration-tx-muted/40 underline-offset-4 hover:text-tx-accent hover:decoration-current transition-colors"
           >
             GitHub ↗
           </a>
           {' · '}
-          <Link to="/notes" className="text-tx-secondary hover:text-tx-accent transition-colors">Notes</Link>
+          <Link to="/notes" className="text-tx-secondary underline decoration-tx-muted/40 underline-offset-4 hover:text-tx-accent hover:decoration-current transition-colors">Notes</Link>
           {' · '}
-          <Link to="/uses" className="text-tx-secondary hover:text-tx-accent transition-colors">Uses</Link>
+          <Link to="/uses" className="text-tx-secondary underline decoration-tx-muted/40 underline-offset-4 hover:text-tx-accent hover:decoration-current transition-colors">Uses</Link>
           {' · '}
-          <Link to="/resume" className="text-tx-secondary hover:text-tx-accent transition-colors">Resume</Link>
+          <Link to="/resume" className="text-tx-secondary underline decoration-tx-muted/40 underline-offset-4 hover:text-tx-accent hover:decoration-current transition-colors">Resume</Link>
           {' · '}
-          <a href="/brand/" className="text-tx-secondary hover:text-tx-accent transition-colors">
+          <a href="/brand/" className="text-tx-secondary underline decoration-tx-muted/40 underline-offset-4 hover:text-tx-accent hover:decoration-current transition-colors">
             Brand
           </a>
           {' · '}

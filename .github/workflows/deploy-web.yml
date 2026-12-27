@@ -48,3 +48,32 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/web
           command: pages deploy dist --project-name portfolio-web
+
+  # Loads the live site in Chromium after each deploy: pages, console errors
+  # (CSP blocks included), the game, and the API routes the cards use.
+  # A failure fails this run, and GitHub emails about it.
+  smoke:
+    needs: deploy
+    runs-on: ubuntu-latest
+    name: Smoke test the live site
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+
+      # Give Pages a moment to serve the new deploy everywhere
+      - run: sleep 20
+
+      - run: pnpm --filter web smoke
+

@@ -13,6 +13,11 @@ import { useTick } from '../../hooks/useTick';
 // and what's on Last.fm while a game is running (shared music data).
 
 const PLATFORM_COLORS = ['bg-pink-500/80', 'bg-violet-400/80', 'bg-sky-400/80', 'bg-amber-400/80'];
+// "42 min" / "1 h 20 min" since the session began (tracked to within ~5 min)
+const session = (iso: string) => {
+  const m = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+};
 const pct = (n: number) => (n < 1 ? n.toFixed(1) : Math.round(n).toString());
 
 const Heading = ({ children }: { children: string }) => (
@@ -73,7 +78,7 @@ export default function GamingCard({ id }: { id?: string }) {
               <div className="min-w-0">
                 <p className="text-xs text-tx-muted flex items-center gap-2">
                   {s.nowPlaying ? (
-                    <><span className="h-2 w-2 rounded-full bg-emerald-400 motion-safe:animate-pulse" aria-hidden="true" /> Playing now on Steam</>
+                    <><span className="h-2 w-2 rounded-full bg-emerald-400 motion-safe:animate-pulse" aria-hidden="true" /> Playing now on Steam{s.nowPlaying.sessionStart && <>, for {session(s.nowPlaying.sessionStart)}</>}</>
                   ) : `Last played ${hero.lastPlayed ? ago(hero.lastPlayed) : ''} on Steam`}
                 </p>
                 <p className="mt-0.5 font-semibold text-tx-primary truncate group-hover:text-tx-accent transition-colors">{hero.name}</p>

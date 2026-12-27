@@ -42,6 +42,47 @@ type OwnedGame = {
   playtime_windows_forever?: number; playtime_mac_forever?: number; playtime_linux_forever?: number; playtime_deck_forever?: number;
 };
 
+// ─── Session length ────────────────────────────────────────────────────────────
+// Steam never says when a session started: rtime_last_played is written when
+// a game is closed (each game's last unlock lands just before it). So a cron
+// trigger (every 5 min, see index.ts) and every live refresh record when a
+// game first shows as being played, in the Setting table under this key, and
+// clear it when nothing is.
+const SESSION_KEY = 'steam-session';
+type Session = { appid: number; since: number }; // since: ms
+
+async function readSession(db: D1Database): Promise<Session | null> {
+  const row = await db.prepare('SELECT value FROM Setting WHERE key = ?').bind(SESSION_KEY).first<{ value: string }>().catch(() => null);
+  try { return row ? (JSON.parse(row.value) as Session) : null; } catch { return null; }
+}
+
+/** Records or clears the session for whatever is being played; returns it */
+export async function noteSession(db: D1Database, playingAppid: number): Promise<Session | null> {
+  const current = await readSession(db);
+  if (!playingAppid) {
+    if (current) await db.prepare('DELETE FROM Setting WHERE key = ?').bind(SESSION_KEY).run().catch(() => undefined);
+    return null;
+  }
+  if (current?.appid === playingAppid) return current;
+  const next: Session = { appid: playingAppid, since: Date.now() };
+  await db
+    .prepare('INSERT INTO Setting (key, value, updatedAt) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updatedAt = excluded.updatedAt')
+    .bind(SESSION_KEY, JSON.stringify(next), new Date().toISOString())
+    .run()
+    .catch(() => undefined);
+  return next;
+}
+
+/** For the cron trigger: just the "what's being played" check, one Steam call */
+export async function trackSteamSession(env: Bindings) {
+  if (!env.STEAM_API_KEY || !env.STEAM_ID) return;
+  const qs = new URLSearchParams({ key: env.STEAM_API_KEY, steamids: env.STEAM_ID });
+  const res = await fetch(`${STEAM}/ISteamUser/GetPlayerSummaries/v2/?${qs}`, { headers: { 'User-Agent': 'matthewsullivan.dev' } });
+  if (!res.ok) throw new Error(`Steam GetPlayerSummaries: ${res.status}`);
+  const j = (await res.json()) as { response?: { players?: { gameid?: string }[] } };
+  await noteSession(env.DB, Number(j.response?.players?.[0]?.gameid) || 0);
+}
+
 const app = new Hono<{ Bindings: Bindings }>();
 
 app.get('/', async (c) => {
@@ -100,7 +141,7 @@ app.get('/', async (c) => {
 
   try {
     const [live, library] = await Promise.all([
-      section('live-v3', 90, 6 * 3600, async () => {
+      section('live-v4', 90, 6 * 3600, async () => {
         const [summary, recent] = await Promise.all([
           steam<{ response?: { players?: { personaname?: string; profileurl?: string; timecreated?: number; gameid?: string; gameextrainfo?: string }[] } }>(
             '/ISteamUser/GetPlayerSummaries/v2/', { steamids: steamId }),
@@ -129,6 +170,7 @@ app.get('/', async (c) => {
         const nowRecent = withTimes.find((g) => num(g.appid) === nowId);
         const nowOwned = owned.get(nowId);
         // Raw minutes per game, to top up the library's total and most played
+        const session = await noteSession(c.env.DB, nowId && p.gameextrainfo ? nowId : 0);
         const minutes = Object.fromEntries([...withTimes, ...(nowOwned ? [nowOwned] : [])].map((g) => [num(g.appid), num(g.playtime_forever)]));
         return {
           name: text(p.personaname) || 'fr0ggy_p3ngu1n',
@@ -141,7 +183,7 @@ app.get('/', async (c) => {
                 playtime_forever: Math.max(num(nowRecent?.playtime_forever), num(nowOwned?.playtime_forever)),
                 playtime_2weeks: nowRecent?.playtime_2weeks,
                 rtime_last_played: nowOwned?.rtime_last_played,
-              })
+              }).then((g) => (session ? { ...g, sessionStart: new Date(session.since).toISOString() } : g))
             : null,
           minutes,
           recent: await Promise.all(withTimes.map(toGame)),
