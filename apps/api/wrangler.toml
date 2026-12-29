@@ -11,6 +11,11 @@ workers_dev = false
 # Cloudflare Workers disallows runtime WASM compilation (WebAssembly.compile /
 # WebAssembly.instantiate with raw bytes), so all WASM must be bundled at build
 # time. Wrangler then provides each import as a WebAssembly.Module at runtime.
+# Workers Logs: keeps console output (e.g. which Steam call failed) for a
+# few days, searchable in the dashboard
+[observability]
+enabled = true
+
 [[rules]]
 type = "CompiledWasm"
 globs = ["**/*.wasm"]

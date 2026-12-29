@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import type { GamingStats, SteamAchievement, SteamGame, SteamProgress } from '@portfolio/shared';
 import type { Bindings } from '../index';
 import { sectionCache } from '../lib/edgeCache';
@@ -83,6 +83,40 @@ export async function trackSteamSession(env: Bindings) {
   await noteSession(env.DB, Number(j.response?.players?.[0]?.gameid) || 0);
 }
 
+// ─── Last good answer ──────────────────────────────────────────────────────────
+// The edge cache is per data center, so a visitor in a data center with no
+// copy yet waits on Steam, and one failed Steam call used to mean a 502 (and
+// no Gaming card) there for two minutes. The last complete answer is also
+// kept in D1, which every data center shares, and served (marked `fallback`)
+// when Steam fails. Written at most every 10 minutes.
+const LAST_GOOD_KEY = 'gaming-last-good';
+const LAST_GOOD_EVERY_MS = 10 * 60 * 1000;
+
+async function saveLastGood(db: D1Database, stats: unknown) {
+  const now = new Date();
+  // The WHERE skips the write (0 rows) while the stored copy is recent
+  await db
+    .prepare(
+      `INSERT INTO Setting (key, value, updatedAt) VALUES (?, ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updatedAt = excluded.updatedAt
+       WHERE Setting.updatedAt < ?`,
+    )
+    .bind(LAST_GOOD_KEY, JSON.stringify(stats), now.toISOString(), new Date(now.getTime() - LAST_GOOD_EVERY_MS).toISOString())
+    .run();
+}
+
+async function lastGood(db: D1Database): Promise<Record<string, unknown> | null> {
+  const row = await db.prepare('SELECT value FROM Setting WHERE key = ?').bind(LAST_GOOD_KEY).first<{ value: string }>().catch(() => null);
+  try { return row ? (JSON.parse(row.value) as Record<string, unknown>) : null; } catch { return null; }
+}
+
+/** The last good answer if there is one, else the 502 */
+async function unavailable(c: Context<{ Bindings: Bindings }>) {
+  const saved = await lastGood(c.env.DB);
+  if (saved) return c.json({ ...saved, fallback: true }, 200, { 'Cache-Control': 'public, max-age=60' });
+  return c.json({ error: 'Gaming stats are unavailable right now' }, 502, { 'Cache-Control': `public, max-age=${ERROR_TTL_SECONDS}` });
+}
+
 const app = new Hono<{ Bindings: Bindings }>();
 
 app.get('/', async (c) => {
@@ -99,7 +133,7 @@ app.get('/', async (c) => {
   const errorKey = new Request(`${origin}/api/gaming/_cache/error`, { method: 'GET' });
   const lastError = await cache.match(errorKey);
   if (lastError && Date.now() - Number(lastError.headers.get('x-stored-at')) < ERROR_TTL_SECONDS * 1000) {
-    return c.json({ error: 'Gaming stats are unavailable right now' }, 502, { 'Cache-Control': `public, max-age=${ERROR_TTL_SECONDS}` });
+    return unavailable(c);
   }
 
   // Cached JSON sections, stale-while-revalidate (lib/edgeCache.ts)
@@ -336,12 +370,13 @@ app.get('/', async (c) => {
       fetchedAt: new Date().toISOString(),
       ...(sections.stale ? { stale: true } : {}),
     };
+    if (!sections.stale) c.executionCtx.waitUntil(saveLastGood(c.env.DB, stats).catch((err) => console.error('gaming last-good:', err instanceof Error ? err.message : err)));
     // A stale answer is re-asked for in a few seconds, so browsers mustn't keep it
     return c.json(stats, 200, { 'Cache-Control': sections.stale ? 'no-store' : `public, max-age=${BROWSER_TTL_SECONDS}` });
   } catch (err) {
     console.error('gaming:', err instanceof Error ? err.message : err);
     c.executionCtx.waitUntil(cache.put(errorKey, new Response('1', { headers: { 'x-stored-at': String(Date.now()), 'cache-control': `public, max-age=${ERROR_TTL_SECONDS}` } })));
-    return c.json({ error: 'Gaming stats are unavailable right now' }, 502, { 'Cache-Control': `public, max-age=${ERROR_TTL_SECONDS}` });
+    return unavailable(c);
   }
 });
 

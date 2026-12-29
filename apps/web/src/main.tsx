@@ -20,6 +20,18 @@ console.log(
   'color: #6b7280; font-size: 11px;',
 );
 
+// After a deploy, a tab opened earlier still points at the old build's
+// script files, which no longer exist, so navigating to a lazy page failed.
+// Vite reports that here: reload once to pick up the new build. The
+// timestamp stops a reload loop if the file is missing for another reason.
+window.addEventListener('vite:preloadError', (event) => {
+  const last = Number(sessionStorage.getItem('reloaded-for-deploy') ?? 0);
+  if (Date.now() - last < 60_000) return;
+  sessionStorage.setItem('reloaded-for-deploy', String(Date.now()));
+  event.preventDefault();
+  window.location.reload();
+});
+
 // Load the current page's code first (content pages are lazy), so the
 // pre-rendered HTML stays on screen until the app can render the same page
 preloadPage(window.location.pathname)

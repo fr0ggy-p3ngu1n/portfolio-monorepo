@@ -46,4 +46,5 @@ export type GamingStats = {
   playstation: { cardImage: string; profileUrl: string };
   fetchedAt: string;
   stale?: boolean; // some part came from an expired copy; a fresh one is being built
+  fallback?: boolean; // Steam failed: the last good answer, from D1
 };

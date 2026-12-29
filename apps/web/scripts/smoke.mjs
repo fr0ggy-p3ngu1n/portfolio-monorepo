@@ -25,14 +25,23 @@ for (const [path, type] of [
   ['/api/activity', 'application/json'],
   ['/api/og/card?title=Smoke%20test', 'image/png'],
 ]) {
-  try {
-    const res = await fetch(API + path, { headers: { 'User-Agent': 'portfolio-smoke-test' } });
-    const ct = res.headers.get('content-type') ?? '';
-    if (!res.ok || !ct.startsWith(type)) fail(`${path}: ${res.status} ${ct}`);
-    else ok(`${path} ${res.status}`);
-  } catch (err) {
-    fail(`${path}: ${err.message}`);
+  let problem = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) { console.log(`retry ${path}: ${problem}`); await new Promise((r) => setTimeout(r, 15_000)); }
+    try {
+      const res = await fetch(API + path, { headers: { 'User-Agent': 'portfolio-smoke-test' } });
+      const ct = res.headers.get('content-type') ?? '';
+      problem = !res.ok || !ct.startsWith(type) ? `${res.status} ${ct}` : null;
+      if (!problem && path === '/api/gaming' && (await res.json()).fallback) {
+        console.log('note /api/gaming: Steam failed, served the last good answer');
+      }
+    } catch (err) {
+      problem = err.message;
+    }
+    if (!problem) break;
   }
+  if (problem) fail(`${path}: ${problem}`);
+  else ok(path);
 }
 
 const browser = await chromium.launch();
@@ -48,22 +57,40 @@ page.on('response', (r) => ours(r.url()) && r.status() >= 400 && errors.push(`HT
 
 // The newest note, from the Notes page
 let notePath = null;
-for (const path of PAGES) {
+/** Problems loading one page, or [] */
+async function loadPage(path) {
   errors.length = 0;
-  const res = await page.goto(SITE + path, { waitUntil: 'networkidle', timeout: 45_000 }).catch((e) => fail(`${path}: ${e.message}`));
-  if (!res) continue;
-  if (!res.ok()) { fail(`${path}: HTTP ${res.status()}`); continue; }
-  if (!(await page.locator('h1, h2').first().isVisible().catch(() => false))) fail(`${path}: no heading`);
-  if (path === '/notes') notePath = await page.locator('a[href^="/notes/"]').first().getAttribute('href').catch(() => null);
-  if (errors.length) fail(`${path}: ${errors.join(' | ')}`);
+  let res;
+  try {
+    res = await page.goto(SITE + path, { waitUntil: 'networkidle', timeout: 45_000 });
+  } catch (e) {
+    return [e.message];
+  }
+  if (!res?.ok()) return [`HTTP ${res?.status()}`];
+  const problems = [...errors];
+  if (!(await page.locator('h1, h2').first().isVisible().catch(() => false))) problems.push('no heading');
+  return problems;
+}
+
+// A failure is retried once, 15 s later: a deploy still rolling out or one
+// slow upstream call shouldn't fail the run, but a real outage does
+async function checkPage(path) {
+  let problems = await loadPage(path);
+  if (problems.length) {
+    console.log(`retry ${path}: ${problems.join(' | ')}`);
+    await page.waitForTimeout(15_000);
+    problems = await loadPage(path);
+  }
+  if (problems.length) fail(`${path}: ${problems.join(' | ')}`);
   else ok(path);
 }
-if (notePath) {
-  errors.length = 0;
-  const res = await page.goto(SITE + notePath, { waitUntil: 'networkidle' });
-  if (!res?.ok() || errors.length) fail(`${notePath}: ${res?.status()} ${errors.join(' | ')}`);
-  else ok(notePath);
-} else fail('/notes: no note links');
+
+for (const path of PAGES) {
+  await checkPage(path);
+  if (path === '/notes') notePath = await page.locator('a[href^="/notes/"]').first().getAttribute('href').catch(() => null);
+}
+if (notePath) await checkPage(notePath);
+else fail('/notes: no note links');
 
 // The game: hold the Gamer card, check it opens and renders, close it
 try {

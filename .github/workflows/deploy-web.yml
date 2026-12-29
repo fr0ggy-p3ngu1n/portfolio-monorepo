@@ -72,8 +72,9 @@ jobs:
 
       - run: pnpm --filter web exec playwright install --with-deps chromium
 
-      # Give Pages a moment to serve the new deploy everywhere
-      - run: sleep 20
+      # Give Pages time to serve the new deploy everywhere (at 20 s some
+      # servers still sent the old build's pages)
+      - run: sleep 60
 
       - run: pnpm --filter web smoke
 
