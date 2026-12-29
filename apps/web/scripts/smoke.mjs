@@ -9,7 +9,12 @@ const SITE = (process.env.SITE_URL ?? 'https://matthewsullivan.dev').replace(/\/
 const API = (process.env.API_URL ?? 'https://api.matthewsullivan.dev').replace(/\/$/, '');
 const PAGES = ['/', '/playground', '/notes', '/uses', '/resume'];
 // Third-party noise that isn't ours to fix
-const IGNORE = /cloudflareinsights/;
+// cloudflareinsights: blocked by our own abort. "loopback address space":
+// on GitHub's runners api.github.com can resolve to a local address, and
+// Chrome's local-network protection then blocks the page's (optional)
+// release and CI badges. Visitors never see it; the site handles a failed
+// GitHub call by leaving those badges out.
+const IGNORE = /cloudflareinsights|loopback` address space/;
 
 const failures = [];
 const fail = (msg) => { failures.push(msg); console.error(`FAIL ${msg}`); };
