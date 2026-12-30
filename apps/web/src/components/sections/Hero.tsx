@@ -20,9 +20,9 @@ const ROLES = [
 
 // What's on the go right now. Edited in the admin dashboard (GET/PUT /api/now)
 // and baked in at build time; this copy is only a fallback if both fail.
-const FALLBACK_NOW: NowData = { updatedAt: '2026-12-10T00:00:00.000Z', items: [
+const FALLBACK_NOW: NowData = { updatedAt: '2026-12-29T00:00:00.000Z', items: [
   { label: 'Leading',       before: 'the Pro Applications team at ', link: { href: 'https://www.ehma.ai/', text: 'EHMA.ai' } },
-  { label: 'Shipping',      link: { href: 'https://sproutaac.org', text: 'Sprout AAC' }, after: ': v0.1.0 is out on macOS, and v0.2 (Open Board Format support) is in progress' },
+  { label: 'Shipping',      link: { href: 'https://sproutaac.org', text: 'Sprout AAC' }, after: ': v0.2.0 is out on macOS with backup, word suggestions and easier editing; v0.3 (board sharing) is next' },
   { label: 'Just launched', link: { href: 'https://theredactedrecords.com', text: 'Redacted Records' }, after: ', a booking site for a Phoenix mixing engineer' },
   { label: 'Polishing',     link: { href: 'https://clearpathext.com', text: 'ClearPath' }, after: ': an accessibility pass before it goes into the browser stores' },
 ] satisfies NowItem[] };

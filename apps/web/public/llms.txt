@@ -10,7 +10,7 @@ The portfolio is a homepage at https://matthewsullivan.dev/, a Playground of liv
 - Tibit Communications (2021–2023): manufacturing software engineer; built a device branding station and a network statistics web interface that ships in the Tibit/Ciena PON Manager product.
 
 ## Projects
-- [Sprout AAC](https://sproutaac.org): free, open-source AAC app built in Flutter. v0.1.0 is out for macOS; iOS/Android builds and Open Board Format support are in progress.
+- [Sprout AAC](https://sproutaac.org): free, open-source AAC app built in Flutter. v0.2.0 is out for macOS (backup and restore, word suggestions, easier editing); Open Board Format sharing is next, and iOS/Android come with v1.0.
 - [ClearPath](https://clearpathext.com): open-source browser extension for read-aloud, reading mode, symbol overlays and text simplification (uses the reader's own LLM API key). Not yet in browser stores.
 - [Redacted Records](https://theredactedrecords.com): booking and portfolio site built for a Phoenix mixing and mastering engineer.
 - [Python: First Contact](https://python-first-contact.vercel.app): Python study quiz with an in-browser Python sandbox.
